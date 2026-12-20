@@ -172,6 +172,8 @@ function injuryDay(S) {
   const ch = repairLineup(ut);
   if (ch.length && ch[0].auto) msgs.push({ s: S.season, text: 'Deine Aufstellung wurde wegen Verletzungen automatisch neu erstellt.' });
   else ch.forEach(c => msgs.push({ s: S.season, text: `Aufstellung angepasst: ${c.in.first} ${c.in.last} ersetzt ${c.out ? c.out.first + ' ' + c.out.last : 'eine Lücke'}${c.out && !c.out.inj ? ' (Import-Limit)' : ''}.` }));
+  const hurt = lineupIds(ut).filter(id => { const p = ut.players.find(q => q.id === id); return p && p.inj; }).length;
+  if (hurt) msgs.push({ s: S.season, text: `⚠ Zu wenige gesunde Spieler: ${hurt} verletzte ${hurt === 1 ? 'Spieler muss' : 'Spieler müssen'} angeschlagen spielen. Hol Verstärkung (Kader → Markt → Vereinslos).` });
   S.news.unshift(...msgs);
   S.news = S.news.slice(0, 30);
 }

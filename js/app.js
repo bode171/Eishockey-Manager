@@ -518,6 +518,63 @@ function newsCard() {
 
 /* ---------- Finanzen ---------- */
 function financeScreen() {
+  const tab = ui.finTab || 'ov';
+  const bar = `<div class="seg tabs wide fin-tabs">${[['ov', 'Übersicht'], ['spon', 'Sponsoren'], ['stad', 'Stadion']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="fintab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (tab === 'spon') return bar + sponsorScreen();
+  if (tab === 'stad') return bar + stadiumScreen();
+  return bar + financeOverview();
+}
+
+function moneyHelp() {
+  return `<div class="card"><h3>Wie verdient dein Verein Geld?</h3><ul class="help">
+    <li><b>Zuschauer:</b> Tickets und Gastronomie – volle Halle durch Siege, guten Tabellenplatz und einen passenden Ticketpreis.</li>
+    <li><b>Sponsoren:</b> Freie Werbeplätze besetzen, auch den Hallennamen. Je erfolgreicher und beliebter dein Verein, desto mehr zahlen sie (Reiter „Sponsoren“).</li>
+    <li><b>Stadion ausbauen:</b> Mehr Plätze, VIP-Logen, Gastronomie, Events – kostet erst Geld, bringt dann jedes Jahr mehr (Reiter „Stadion“).</li>
+    <li><b>Playoffs:</b> Jedes Playoff-Heimspiel bringt Zusatzeinnahmen, Tickets sind 25 % teurer.</li>
+    <li><b>Transfers:</b> Spieler verkaufen, die du nicht brauchst (Transferliste).</li>
+    <li><b>Liga & TV:</b> feste Zahlung von ${EUR.format(me().fin.tv)} pro Saison.</li>
+  </ul><p class="muted small">Am Saisonende legt der Vorstand das Gehaltsbudget für die nächste Saison fest – vor allem nach den Einnahmen. Mehr Einnahmen heißt also: mehr Geld für bessere Spieler.</p></div>`;
+}
+
+function sponsorScreen() {
+  const sp = S.spon, ap = sponsorAppeal(S), t = me();
+  const names = { rank: 'Tabellenplatz', fans: 'Fan-Stimmung', hall: 'Hallengröße', vip: 'VIP-Logen', screen: 'Videowürfel' };
+  const slotCard = k => {
+    const L = SPON_SLOTS[k], x = sp.slots[k], o = sp.offers[k];
+    const cd = (sp.cool || {})[k], wait = cd && cd > sp.tick ? cd - sp.tick : 0;
+    let body;
+    if (x) body = `<div class="spon-cur"><b>${esc(x.co)}</b><span>${EUR.format(x.amt)} pro Saison · noch ${x.years} ${x.years === 1 ? 'Saison' : 'Saisons'}</span>${x.po || x.champ ? `<small class="muted">Prämien: ${x.po ? 'Playoffs ' + EUR.format(x.po) : ''}${x.po && x.champ ? ' · ' : ''}${x.champ ? 'Meister ' + EUR.format(x.champ) : ''}</small>` : ''}</div>`;
+    else if (o) body = `<p class="muted small">Angebote gültig noch ${o.until - sp.tick} ${o.until - sp.tick === 1 ? 'Spieltag' : 'Spieltage'}:</p>${o.list.map((y, i) => `<div class="spon-off"><div><b>${esc(y.co)}</b> <span class="badge">${y.kind}</span><small>${EUR.format(y.amt)} pro Saison · ${y.years} ${y.years === 1 ? 'Jahr' : 'Jahre'}${y.po ? ' · Playoff-Prämie ' + EUR.format(y.po) : ''}${y.champ ? ' · Meister-Prämie ' + EUR.format(y.champ) : ''}</small></div><button class="btn primary" data-act="sponacc" data-k="${k}" data-i="${i}">Annehmen</button></div>`).join('')}<button class="btn" data-act="spondec" data-k="${k}">Alle ablehnen</button>`;
+    else body = `<p class="muted small">Frei – Wert etwa ${EUR.format(round5k(slotValue(S, k)))} pro Saison.</p><button class="btn primary" data-act="sponsearch" data-k="${k}" ${wait ? 'disabled' : ''}>${wait ? `Neue Angebote in ${wait} ${wait === 1 ? 'Spieltag' : 'Spieltagen'}` : 'Angebote einholen'}</button>`;
+    return `<div class="spon-slot ${x ? '' : 'free'}"><div class="row-between"><h3>${L.label}</h3>${x ? '<span class="badge ok">vergeben</span>' : '<span class="badge warn">frei</span>'}</div><p class="muted small">${L.desc}</p>${body}</div>`;
+  };
+  return `<div class="grid2"><div>
+    <div class="card"><h2>Sponsoren</h2>
+      <div class="kpis"><div><span>Sponsoren-Einnahmen pro Saison</span><b>${EUR.format(t.fin.sponsor)}</b></div><div><span>Attraktivität für Sponsoren</span><b>${Math.round(ap.total * 100)} %</b></div></div>
+      <div class="appeal">${Object.entries(ap.parts).map(([k, v]) => `<span class="${v > 1.005 ? 'pos' : v < 0.995 ? 'neg' : 'muted'}">${names[k]} ${v >= 1 ? '+' : ''}${Math.round((v - 1) * 100)} %</span>`).join('')}</div>
+      <p class="muted small">Ist ein Werbeplatz frei, holst du Angebote ein und wählst eins aus: ein fester Betrag, weniger Fixum mit Prämien für Playoffs und Meistertitel, oder ein langer Vertrag. Ausgezahlt wird gleichmäßig pro Spieltag der Hauptrunde – ein freier Platz kostet also jeden Spieltag Geld. Läuft ein Vertrag aus, bietet der Sponsor meist eine Verlängerung an.</p>
+    </div>
+    ${['main', 'board'].map(slotCard).join('')}</div>
+    <div>${['partner', 'sleeve', 'naming'].map(slotCard).join('')}</div></div>`;
+}
+
+function stadiumScreen() {
+  const t = me(), f = t.fin, C = S.club, b = C.build;
+  return `<div class="card"><h2>${esc(t.arena)}</h2>
+    <div class="kpis"><div><span>Kapazität</span><b>${f.cap.toLocaleString('de-DE')} Plätze</b></div><div><span>Kontostand</span><b class="${f.cash < 0 ? 'neg' : ''}">${EUR.format(f.cash)}</b></div><div><span>Unterhalt pro Saison</span><b>${EUR.format(upkeepTotal(S))}</b></div></div>
+    ${b ? `<div class="notice">🏗️ Baustelle: <b>${BUILDINGS[b.k].label}</b> (Stufe ${C.lv[b.k] + 1}) – noch ${b.left} ${b.left === 1 ? 'Spieltag' : 'Spieltage'}<div class="bbar-t"><i style="width:${(b.total - b.left) / b.total * 100}%"></i></div></div>` : ''}
+    <p class="muted small">Es kann immer nur eine Baustelle gleichzeitig laufen. Bezahlt wird beim Baustart. Was am Saisonende noch im Bau ist, wird über den Sommer fertig.</p>
+    <div class="builds">${Object.entries(BUILDINGS).map(([k, B]) => {
+      const lv = C.lv[k], max = B.cost.length, cost = buildCost(S, k), why = canBuild(S, k);
+      return `<div class="build"><div class="build-h"><span class="build-i">${B.icon}</span><div><b>${B.label}</b><span class="stars">${'★'.repeat(lv)}<i>${'★'.repeat(max - lv)}</i></span></div></div>
+        <p class="muted small">${B.desc}</p>
+        ${cost != null ? `<div class="row-between"><span class="small">Stufe ${lv + 1}: <b>${EUR.format(cost)}</b> · ${B.days} Spieltage</span><button class="btn ${why ? '' : 'primary'}" data-act="build" data-k="${k}" ${why ? 'disabled' : ''}>${why && b && b.k === k ? 'Im Bau' : 'Bauen'}</button></div>${why && !(b && b.k === k) ? `<small class="muted">${why}</small>` : ''}` : '<span class="badge ok">Höchste Stufe</span>'}
+      </div>`;
+    }).join('')}</div>
+    <p class="muted small">Trainingszentrum und Nachwuchsleistungszentrum baust du unter „Training“ aus.</p></div>`;
+}
+
+function financeOverview() {
   const t = me(), f = t.fin;
   const inc = sumObj(f.cur.inc), exp = sumObj(f.cur.exp);
   const g = userGame();
@@ -537,8 +594,9 @@ function financeScreen() {
         <div><span>Bilanz der Saison</span><b class="${inc - exp < 0 ? 'neg' : 'pos'}">${inc - exp >= 0 ? '+' : ''}${EUR.format(inc - exp)}</b></div>
       </div>
       ${budgetBar(payroll(t), t.budget, 'Gehälter / Budget')}
-      <p class="muted small">Sponsoren zahlen ${EUR.format(f.sponsor)} pro Saison, Liga und TV ${EUR.format(f.tv)}. Beides wird gleichmäßig über die Hauptrunde ausgezahlt, genau wie die Gehälter.</p>
+      <p class="muted small">Sponsoren zahlen ${EUR.format(f.sponsor)} pro Saison, Liga und TV ${EUR.format(f.tv)}. Beides wird gleichmäßig über die Hauptrunde ausgezahlt, genau wie die Gehälter.${Object.values(S.spon.slots).some(x => !x) ? ' <button class="linkish" data-act="fintab" data-v="spon">⚠ Es sind Werbeplätze frei.</button>' : ''}</p>
     </div>
+    ${moneyHelp()}
     <div class="card"><h3>Eintrittspreis &amp; Zuschauer</h3>
       <div class="ticket">
         <button class="btn" data-act="ticket" data-v="-5">−5</button><button class="btn" data-act="ticket" data-v="-1">−1</button>
@@ -547,7 +605,7 @@ function financeScreen() {
       </div>
       <div class="kpis">
         <div><span>Prognose ${progOpp ? 'gegen ' + esc(progOpp.nick) : 'nächstes Heimspiel'}</span><b>${prog.toLocaleString('de-DE')} <small class="muted">/ ${f.cap.toLocaleString('de-DE')}</small></b></div>
-        <div><span>Einnahmen pro Spiel (ca.)</span><b>${EUR.format(Math.round(prog * (f.ticket * (isPO() ? 1.25 : 1) + 5) * gameFactor(S)))}</b></div>
+        <div><span>Einnahmen pro Spiel (ca.)</span><b>${EUR.format(Math.round(prog * (f.ticket * (isPO() ? 1.25 : 1) + cateringPer(S, t)) * gameFactor(S)))}</b></div>
       </div>
       <div class="bar"><span>Fan-Stimmung</span><div><i class="${f.fans > 0.85 ? 'o-elite' : f.fans > 0.72 ? 'o-good' : 'o-low'}" style="width:${f.fans * 100}%"></i></div><b>${Math.round(f.fans * 100)}</b></div>
       <p class="muted small">Ein höherer Preis bringt mehr pro Ticket, aber weniger Zuschauer. Siege, ein guter Tabellenplatz und starke Gegner füllen die Halle. In den Playoffs sind die Tickets automatisch 25 % teurer.</p>
@@ -786,6 +844,7 @@ function finishMatchday(m) {
   const ranks = {};
   computeTable().forEach(r => ranks[r.t.id] = r.pos);
   processFinanceDay(S, day, po, ranks);
+  clubDay(S, day, po);
   transferDay(S, day);
   if (!po) trainingDay(S);
   injuryDay(S);
@@ -1058,6 +1117,11 @@ document.addEventListener('click', e => {
     case 'quick': quickSim(); break;
     case 'showlast': ui.screen = 'result'; render(); break;
     case 'tohome': ui.screen = 'home'; ui.match = null; render(); window.scrollTo(0, 0); break;
+    case 'fintab': ui.finTab = el.dataset.v; render(); window.scrollTo(0, 0); break;
+    case 'sponsearch': { const why = sponsorSearch(S, el.dataset.k); if (why) toast(why); save(); render(); break; }
+    case 'sponacc': { const why = sponsorAccept(S, el.dataset.k, +el.dataset.i); toast(why || 'Vertrag unterschrieben!'); save(); render(); break; }
+    case 'spondec': sponsorDecline(S, el.dataset.k); save(); render(); break;
+    case 'build': { const B = BUILDINGS[el.dataset.k]; if (!confirm(`${B.label} für ${EUR.format(buildCost(S, el.dataset.k))} bauen?`)) break; const why = startBuild(S, el.dataset.k); toast(why || 'Baustart!'); save(); render(); break; }
     case 'tbltab': ui.tblTab = el.dataset.v; render(); break;
     case 'trtab': ui.trTab = el.dataset.v; render(); break;
     case 'focus': S.train.focus = el.dataset.v; save(); render(); break;

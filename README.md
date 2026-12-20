@@ -27,6 +27,8 @@ Das schwarze Fenster offen lassen, solange du spielst.
 - Verletzungen: im Spiel (Meldung im Live-Ticker) und bei hartem Training, Ausfall von einem bis rund 24 Spielen; verletzte Spieler werden automatisch durch passende Ersatzleute ersetzt; über den Sommer heilt alles aus
 - Import-Limit: höchstens 9 Importspieler (ohne deutschen Pass) pro Spiel; Importspieler sind mit farbigem Länderkürzel markiert
 - Eigener Verein: beim Start eigener Name der Organisation, Kurzname, Kürzel, zwei Vereinsfarben und ein Logo aus 6 Formen und 9 Symbolen
+- Sponsoren (Finanzen → Sponsoren): fünf Werbeplätze inkl. Hallenname, Angebote einholen (fester Betrag, Erfolgsprämien oder langfristig), Attraktivität nach Tabellenplatz, Fans und Halle, Verlängerungsangebote
+- Stadion & Infrastruktur (Finanzen → Stadion): Tribünenausbau, VIP-Logen, Gastronomie & Fanshop, Videowürfel, Event-Technik – mit Baukosten, Bauzeit und Unterhalt
 
 ## Dateien
 - `js/data.js` – Vereine, Spieler-Generator, Aufstellung, Spielplan
@@ -34,5 +36,6 @@ Das schwarze Fenster offen lassen, solange du spielst.
 - `js/finance.js` – Finanzen, Verträge, Vereinslose, Saisonwechsel
 - `js/transfer.js` – Transfers und Scouting
 - `js/training.js` – Training, Entwicklung und Nachwuchs
+- `js/club.js` – Stadion, Infrastruktur und Sponsoren
 - `js/app.js` – Oberfläche
 - `css/style.css` – Aussehen

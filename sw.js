@@ -1,6 +1,6 @@
 /* Offline-Unterstützung: erst Netz, sonst Zwischenspeicher */
-const CACHE = 'ehm-v7';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/sim.js', 'js/finance.js', 'js/transfer.js', 'js/training.js', 'js/app.js', 'manifest.webmanifest',
+const CACHE = 'ehm-v9';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/sim.js', 'js/finance.js', 'js/transfer.js', 'js/training.js', 'js/club.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -9,7 +9,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {   // immer beim Server nachfragen, damit Updates sofort ankommen
     const copy = r.clone();
     caches.open(CACHE).then(c => c.put(e.request, copy));
     return r;

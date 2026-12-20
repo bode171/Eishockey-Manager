@@ -340,6 +340,7 @@ function genLeague() {
 /* ---------- Neue Saison ---------- */
 function startNewSeason(S) {
   ensureEconomy(S);
+  clubSeasonEnd(S);
   financeSeasonEnd(S);
   transfersSeasonEnd(S);
   const news = contractsRollover(S);

@@ -2,12 +2,12 @@
 /* Finanzen, Verträge, Vereinslose, Saisonwechsel */
 
 const ROSTER_MAX = 32;
-const INC_LABEL = { tickets: 'Ticketverkauf', catering: 'Gastronomie & Fanartikel', sponsor: 'Sponsoren', tv: 'TV & Liga', transfers: 'Transfererlöse' };
-const EXP_LABEL = { salaries: 'Spielergehälter', ops: 'Spielbetrieb & Halle', travel: 'Reisekosten', severance: 'Abfindungen', transfers: 'Ablösesummen', scouting: 'Scouting', training: 'Training & Nachwuchs' };
+const INC_LABEL = { tickets: 'Ticketverkauf', catering: 'Gastronomie & Fanartikel', sponsor: 'Sponsoren', tv: 'TV & Liga', transfers: 'Transfererlöse', vip: 'VIP-Logen', events: 'Events & Hallenvermietung' };
+const EXP_LABEL = { salaries: 'Spielergehälter', ops: 'Spielbetrieb & Halle', travel: 'Reisekosten', severance: 'Abfindungen', transfers: 'Ablösesummen', scouting: 'Scouting', training: 'Training & Nachwuchs', stadium: 'Stadion & Infrastruktur' };
 const round5k = v => Math.round(v / 5000) * 5000;
 
 function emptyBook() {
-  return { inc: { tickets: 0, catering: 0, sponsor: 0, tv: 0, transfers: 0 }, exp: { salaries: 0, ops: 0, travel: 0, severance: 0, transfers: 0, scouting: 0, training: 0 } };
+  return { inc: { tickets: 0, catering: 0, sponsor: 0, tv: 0, transfers: 0, vip: 0, events: 0 }, exp: { salaries: 0, ops: 0, travel: 0, severance: 0, transfers: 0, scouting: 0, training: 0, stadium: 0 } };
 }
 const sumObj = o => Object.values(o).reduce((a, b) => a + b, 0);
 
@@ -36,6 +36,7 @@ function ensureEconomy(S) {
   for (const t of S.teams) { t.fin.cur.inc = { ...e.inc, ...t.fin.cur.inc }; t.fin.cur.exp = { ...e.exp, ...t.fin.cur.exp }; }
   ensureTransfers(S);
   ensureTraining(S);
+  ensureClub(S);
 }
 
 function payroll(t) { return t.players.reduce((s, p) => s + p.salary, 0); }
@@ -63,7 +64,7 @@ function processFinanceDay(S, games, po, ranks) {
     const h = S.teams[g.h], a = S.teams[g.a];
     const att = attendanceFor(S, h, a, po, ranks ? ranks[h.id] : null);
     const price = h.fin.ticket * (po ? 1.25 : 1);
-    const tickets = Math.round(att * price * gf), catering = Math.round(att * 5 * gf);
+    const tickets = Math.round(att * price * gf), catering = Math.round(att * cateringPer(S, h) * gf);
     const ops = Math.round((55000 + h.fin.cap * 5) * gf), travel = Math.round(18000 * gf);
     h.fin.cur.inc.tickets += tickets; h.fin.cur.inc.catering += catering; h.fin.cur.exp.ops += ops;
     h.fin.cash += tickets + catering - ops;
@@ -90,7 +91,7 @@ function financeSeasonEnd(S) {
     const nb = 0.62 * inc + 0.1 * Math.max(0, f.cash);
     const old = t.budget;
     if (inc > 0) t.budget = round5k(U.clamp(nb, old * 0.85, old * 1.2)); // ohne Buchungen (alter Spielstand) bleibt das Budget
-    f.sponsor = round5k(U.clamp(f.sponsor * (0.9 + 0.2 * f.fans), f.sponsor * 0.9, f.sponsor * 1.15));
+    if (t.id !== S.userTeam) f.sponsor = round5k(U.clamp(f.sponsor * (0.9 + 0.2 * f.fans), f.sponsor * 0.9, f.sponsor * 1.15));
     f.cur = emptyBook();
     f.games = [];
     if (t.id === S.userTeam && inc > 0) {
