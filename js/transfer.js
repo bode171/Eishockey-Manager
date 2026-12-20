@@ -151,7 +151,7 @@ function acceptOffer(S, oid) {
   b.fin.cash -= o.fee; b.fin.cur.exp.transfers += o.fee;
   t.fin.cash += o.fee; t.fin.cur.inc.transfers += o.fee;
   autoLineup(b);
-  if (!validLineup(t)) autoLineup(t);
+  if (!validLineup(t)) repairLineup(t);
   S.offers = S.offers.filter(x => x.pid !== p.id);
   S.kn[p.id] = 100;
   S.news.unshift({ s: S.season, text: `${p.first} ${p.last} wechselt für ${fmtE(o.fee)} zu den ${b.nick}.` });

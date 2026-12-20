@@ -309,7 +309,7 @@ function squadScreen() {
   if (ui.squadTab === 'scout') return scoutScreen(tabs);
   const inLine = new Set(lineupIds(t));
   const groups = [['Sturm', ['C', 'LW', 'RW']], ['Verteidigung', ['D']], ['Tor', ['G']]];
-  return `<div class="card"><div class="row-between"><h2>Kader</h2><div class="muted small">${t.players.length} Spieler · Gehälter ${EUR.format(payroll(t))} / Budget ${EUR.format(t.budget)}</div></div>${tabs}
+  return `<div class="card"><div class="row-between"><h2>Kader</h2><div class="muted small">${t.players.length} Spieler · ${t.players.filter(isImport).length} Importspieler · Gehälter ${EUR.format(payroll(t))} / Budget ${EUR.format(t.budget)}</div></div>${tabs}
   ${groups.map(([title, pos]) => {
     const list = t.players.filter(p => pos.includes(p.pos)).sort((a, b) => b.ovr - a.ovr);
     return `<h3>${title}</h3><div class="plist">${list.map(p => playerRow(p, inLine.has(p.id))).join('')}</div>`;
@@ -326,7 +326,7 @@ function playerRow(p, inLine) {
   const st = p.pos === 'G' ? (p.gst.sa ? ((p.gst.sa - p.gst.ga) / p.gst.sa * 100).toFixed(1) + ' %' : '–') : `${p.st.g}+${p.st.a}`;
   return `<button class="prow" data-act="player" data-id="${p.id}">
     <span class="num">${p.num}</span>
-    <span class="pn"><b>${esc(pname(p))}</b><small>${p.pos} · ${p.age} J. · <span class="nat">${p.nat}</span> · ${esc(p.role)}${inLine ? '' : ' · <em>nicht aufgestellt</em>'}</small></span>
+    <span class="pn"><b>${esc(pname(p))} ${injTag(p)}</b><small>${p.pos} · ${p.age} J. · ${natTag(p)} · ${esc(p.role)}${inLine ? '' : ' · <em>nicht aufgestellt</em>'}</small></span>
     <span class="attrs">${keys.map(k => `<span><small>${ATTR_LABEL[k].slice(0, 3)}</small>${p.a[k]}</span>`).join('')}</span>
     <span class="pst"><small>${p.pos === 'G' ? 'Fangq.' : 'T+V'}</small>${st}</span>
     <span class="sal"><small>${p.contract <= 1 && !p.ext ? '<em>läuft aus</em>' : p.contract + ' J.'}</small>${EUR.format(p.salary)}</span>
@@ -358,6 +358,8 @@ function deadlineNote() {
     ? `Transferfrist: bis vor Spieltag ${transferDeadline(S) + 1}.`
     : '<b class="neg">Die Transferfrist ist abgelaufen.</b> Verpflichtungen sind erst wieder vor der nächsten Saison möglich.';
 }
+const natTag = p => `<span class="nat ${isImport(p) ? 'imp' : ''}" title="${isImport(p) ? 'Importspieler' : 'Deutscher Spieler'}">${p.nat}</span>`;
+const injTag = p => p.inj ? `<span class="inj" title="${esc(p.inj.type)}">🩹 ${p.inj.days} Sp.</span>` : '';
 function marketRow(p, right, sub) {
   return `<button class="prow crow" data-act="player" data-id="${p.id}">
     <span class="pn"><b>${esc(pname(p))}</b><small>${sub}</small></span>${right}${estPill(p)}</button>`;
@@ -377,15 +379,15 @@ function marketScreen(tabs) {
     S.teams.forEach(x => { if (x.id !== t.id) x.players.forEach(p => all.push({ p, x })); });
     const list = all.filter(o => groupFilter()(o.p)).sort((a, b) => estimate(S, b.p).mid - estimate(S, a.p).mid).slice(0, 60);
     body = `<p class="muted small">Spieler mit Vertrag kosten Ablöse. Die Stärke ist eine Schätzung: Je besser du einen Spieler kennst (Scouting, Spiele gegen ihn), desto genauer. Leistungsträger geben Clubs nur ungern ab.</p>${filterSeg()}
-      <div class="plist">${list.map(({ p, x }) => marketRow(p, `<span class="sal"><small>Marktwert</small>ca. ${EUR.format(marketValue(p))}</span>`, `<b>${esc(x.short)}</b> · ${p.pos} · ${p.age} J. · ${p.nat} · bis ${S.season + p.contract}`)).join('')}</div>`;
+      <div class="plist">${list.map(({ p, x }) => marketRow(p, `<span class="sal"><small>Marktwert</small>ca. ${EUR.format(marketValue(p))}</span>`, `<b>${esc(x.short)}</b> · ${p.pos} · ${p.age} J. · ${natTag(p)} · bis ${S.season + p.contract}`)).join('')}</div>`;
   } else {
     const list = S.fa.filter(groupFilter()).sort((a, b) => estimate(S, b).mid - estimate(S, a).mid);
     body = `<p class="muted small">Vereinslose Spieler kosten keine Ablöse. Ihr Gehalt zählt ab Unterschrift anteilig.</p>${filterSeg()}
-      <div class="plist">${list.map(p => marketRow(p, `<span class="badge">${p.age <= 22 && p.pot - p.ovr >= 5 && knowledge(S, p) >= 60 ? 'Talent' : p.age >= 32 ? 'Routinier' : ''}</span><span class="sal"><small>Forderung</small>ca. ${EUR.format(Math.round(demandFor(p, true) / 10000) * 10000)}</span>`, `${p.pos} · ${p.age} J. · ${p.nat} · ${esc(p.role)}`)).join('') || '<p class="muted">Keine Spieler gefunden.</p>'}</div>`;
+      <div class="plist">${list.map(p => marketRow(p, `<span class="badge">${p.age <= 22 && p.pot - p.ovr >= 5 && knowledge(S, p) >= 60 ? 'Talent' : p.age >= 32 ? 'Routinier' : ''}</span><span class="sal"><small>Forderung</small>ca. ${EUR.format(Math.round(demandFor(p, true) / 10000) * 10000)}</span>`, `${p.pos} · ${p.age} J. · ${natTag(p)} · ${esc(p.role)}`)).join('') || '<p class="muted">Keine Spieler gefunden.</p>'}</div>`;
   }
   return `<div class="card"><h2>Transfermarkt</h2>${tabs}
     ${budgetBar(payroll(t), t.budget, 'Gehälter / Budget')}
-    <p class="muted small">Kontostand ${EUR.format(t.fin.cash)} · Kader ${t.players.length}/${ROSTER_MAX} · ${deadlineNote()}</p>
+    <p class="muted small">Kontostand ${EUR.format(t.fin.cash)} · Kader ${t.players.length}/${ROSTER_MAX} · Importspieler ${t.players.filter(isImport).length} (davon dürfen ${IMPORT_MAX} pro Spiel auflaufen) · ${deadlineNote()}</p>
     ${seg}${body}</div>`;
 }
 function offersHTML() {
@@ -428,9 +430,10 @@ function newsCard() {
   const t = me();
   const open = t.players.filter(p => p.contract <= 1 && !p.ext && !(p.neg && p.neg.s === S.season && p.neg.blocked)).length;
   const news = (S.news || []).slice(0, 4);
-  if (!news.length && !open && !S.offers.length) return '';
+  if (!news.length && !open && !S.offers.length && !t.players.some(p => p.inj)) return '';
   return `<div class="card"><div class="row-between"><h3>Neuigkeiten</h3><span class="muted small">Kontostand <b class="${t.fin.cash < 0 ? 'neg' : ''}">${EUR.format(t.fin.cash)}</b></span></div>
     ${open && !S.po ? `<button class="notice" data-act="gocontracts">📝 ${open} ${open === 1 ? 'Vertrag läuft' : 'Verträge laufen'} am Saisonende aus – jetzt verhandeln</button>` : ''}
+    ${(() => { const inj = t.players.filter(p => p.inj); return inj.length ? `<div class="notice">🩹 Verletzt: ${inj.map(p => `${esc(p.last)} (${p.inj.days} Sp.)`).join(', ')}</div>` : ''; })()}
     ${t.fin.cash < 0 ? '<div class="notice bad">⚠ Das Vereinskonto ist im Minus. Der Vorstand erwartet, dass du Kosten senkst oder die Einnahmen steigerst.</div>' : ''}
     ${S.offers.length ? `<h3>Transferangebote</h3>${offersHTML()}` : ''}
     <ul class="news">${news.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>`;
@@ -528,7 +531,8 @@ function playerModal(id) {
   }
   $('#modal').innerHTML = `<div class="overlay" data-act="closemodal"><div class="sheet" data-stop>
     <div class="sheet-head">${team ? logo(team, 40) : `<span class="fa-ico">${kind === 'find' ? '🔍' : 'FA'}</span>`}<div><h2>${team ? '#' + p.num + ' ' : ''}${esc(pname(p))}</h2><div class="muted">${POS_LABEL[p.pos]} · ${p.age} Jahre · ${p.nat} · schießt ${p.shoots === 'L' ? 'links' : 'rechts'}</div></div>${estPill(p)}</div>
-    <div class="muted small">${where} · Spielertyp: ${esc(p.role)} · Potenzial: ${potTxt}</div>
+    <div class="muted small">${where} · Spielertyp: ${esc(p.role)} · Potenzial: ${potTxt}${isImport(p) ? ' · <b>Importspieler</b>' : ''}</div>
+    ${p.inj ? `<div class="notice bad">🩹 Verletzt: ${esc(p.inj.type)} – fällt noch ${p.inj.days === 1 ? 'ein Spiel' : `etwa ${p.inj.days} Spiele`} aus.</div>` : ''}
     ${e.exact ? '' : `<div class="kbar"><span>Scouting-Wissen</span><div class="bbar-t"><i style="width:${e.k}%"></i></div><b>${e.k} %</b></div>`}
     <h3>Fähigkeiten${e.exact ? '' : ' (geschätzt)'}</h3>
     ${keys.map(k => { const v = estAttr(S, p, k); return `<div class="bar"><span>${ATTR_LABEL[k]}</span><div><i class="${ovrClass(v)} ${e.exact ? '' : 'fuzzy'}" style="width:${v}%"></i></div><b>${e.exact ? '' : '≈'}${v}</b></div>`; }).join('')}
@@ -596,9 +600,9 @@ function slotHTML(t, map, path) {
   const kind = slotKind(path);
   const f = slotFactor(p, kind);
   const sel = ui.sel && ui.sel.path === path;
-  return `<button class="slot ${sel ? 'sel' : ''} ${f < 1 ? 'warn' : ''}" data-act="slot" data-path="${path}">
-    <small>${kind}</small><b>${esc(p.first[0] + '. ' + p.last)}</b>
-    <span class="slot-meta">${p.pos}${f < 1 ? ' ⚠' : ''} ${ovrPill(p.ovr)}</span></button>`;
+  return `<button class="slot ${sel ? 'sel' : ''} ${f < 1 ? 'warn' : ''} ${p.inj ? 'hurt' : ''}" data-act="slot" data-path="${path}">
+    <small>${kind}${isImport(p) ? ' · <span class="imp">' + p.nat + '</span>' : ''}</small><b>${esc(p.first[0] + '. ' + p.last)}</b>
+    <span class="slot-meta">${p.inj ? '🩹 ' : ''}${p.pos}${f < 1 ? ' ⚠' : ''} ${ovrPill(p.ovr)}</span></button>`;
 }
 
 function lineStrength(t, map, ids, kinds) {
@@ -611,12 +615,12 @@ function lineupScreen() {
   const bench = t.players.filter(p => !inLine.has(p.id)).sort((a, b) => (a.pos === 'G') - (b.pos === 'G') || b.ovr - a.ovr);
   return `<div class="card">
     <div class="row-between"><h2>Aufstellung</h2><button class="btn" data-act="autolineup">Automatisch aufstellen</button></div>
-    <p class="muted small">Tippe einen Spieler an und dann einen zweiten, um beide zu tauschen. ⚠ = Spieler auf ungewohnter Position (schwächer).</p>
+    <p class="muted small">Tippe einen Spieler an und dann einen zweiten, um beide zu tauschen. ⚠ = Spieler auf ungewohnter Position (schwächer). 🩹 = verletzt. Pro Spiel dürfen höchstens ${IMPORT_MAX} Importspieler (ohne deutschen Pass, Kürzel farbig) auflaufen.</p>
     <div class="two-sel">
       <div class="field"><span>Grundtaktik</span><div class="seg">${[['def', 'Defensiv'], ['bal', 'Ausgewogen'], ['off', 'Offensiv']].map(([v, l]) => `<button class="${t.tactic === v ? 'on' : ''}" data-act="tactic" data-v="${v}">${l}</button>`).join('')}</div></div>
       <div class="field"><span>Eiszeit-Verteilung</span><div class="seg">${[['top', 'Top-Reihen'], ['normal', 'Normal'], ['roll', 'Rollieren']].map(([v, l]) => `<button class="${t.usage === v ? 'on' : ''}" data-act="usage" data-v="${v}">${l}</button>`).join('')}</div></div>
     </div>
-    <div class="team-rating">Teamstärke ${ovrPill(teamRating(t))}</div>
+    <div class="team-rating">Teamstärke ${ovrPill(teamRating(t))} <span class="badge ${importsInLineup(t) > IMPORT_MAX ? 'bad' : ''}">Importspieler ${importsInLineup(t)}/${IMPORT_MAX}</span></div>
     <h3>Sturmreihen</h3>
     <div class="lines">${L.F.map((l, i) => `<div class="line"><div class="line-h">${i + 1}. Reihe <span>${lineStrength(t, map, l, F_SLOTS)}</span></div><div class="slots">${l.map((_, j) => slotHTML(t, map, `F-${i}-${j}`)).join('')}</div></div>`).join('')}</div>
     <h3>Verteidigerpaare</h3>
@@ -624,7 +628,7 @@ function lineupScreen() {
     <h3>Torhüter</h3>
     <div class="lines"><div class="line"><div class="line-h">Starter &amp; Backup</div><div class="slots s2">${slotHTML(t, map, 'G-0')}${slotHTML(t, map, 'G-1')}</div></div></div>
     <h3>Überzählig / Tribüne</h3>
-    <div class="bench">${bench.map(p => `<button class="chip-p ${ui.sel && ui.sel.pid === p.id ? 'sel' : ''}" data-act="benchp" data-id="${p.id}"><b>${esc(p.first[0] + '. ' + p.last)}</b> <small>${p.pos}</small> ${ovrPill(p.ovr)}</button>`).join('') || '<span class="muted">–</span>'}</div>
+    <div class="bench">${bench.map(p => `<button class="chip-p ${ui.sel && ui.sel.pid === p.id ? 'sel' : ''} ${p.inj ? 'hurt' : ''}" data-act="benchp" data-id="${p.id}"><b>${p.inj ? '🩹 ' : ''}${esc(p.first[0] + '. ' + p.last)}</b> <small>${p.pos}${isImport(p) ? ' · <span class="imp">' + p.nat + '</span>' : ''}</small> ${ovrPill(p.ovr)}</button>`).join('') || '<span class="muted">–</span>'}</div>
   </div>`;
 }
 
@@ -639,8 +643,16 @@ function lineupTap(path, pid) {
   const pA = map.get(idA), pB = map.get(idB);
   const okFor = (p, slotPath) => { const k = slotKind(slotPath); return (k === 'G') === (p.pos === 'G'); };
   if ((path && !okFor(pA, path)) || (a.path && !okFor(pB, a.path))) { toast('Torhüter nur auf Torhüter-Positionen'); render(); return; }
+  const intoLine = (a.path && !path) ? pB : (!a.path && path) ? pA : null;   // Spieler von der Tribüne
+  if (intoLine && intoLine.inj) { toast(`${intoLine.last} ist verletzt (${intoLine.inj.type})`); render(); return; }
+  const before = importsInLineup(t);
   if (a.path) setSlot(t, a.path, idB);
   if (path) setSlot(t, path, idA);
+  if (importsInLineup(t) > IMPORT_MAX && importsInLineup(t) > before) {
+    if (a.path) setSlot(t, a.path, idA);
+    if (path) setSlot(t, path, idB);
+    toast(`Import-Limit: höchstens ${IMPORT_MAX} Importspieler pro Spiel`); render(); return;
+  }
   save(); render();
 }
 
@@ -683,7 +695,7 @@ function statsScreen() {
 }
 
 /* ---------- Spieltag ---------- */
-function prepareTeams() { S.teams.forEach(t => { if (!validLineup(t)) autoLineup(t); }); }
+function prepareTeams() { S.teams.forEach(t => { if (!validLineup(t)) { if (t.id === S.userTeam) repairLineup(t); else autoLineup(t); } }); }
 
 function finishMatchday(m) {
   const day = currentGames(), po = isPO(), g = m ? userGame() : null;
@@ -699,6 +711,7 @@ function finishMatchday(m) {
   processFinanceDay(S, day, po, ranks);
   transferDay(S, day);
   if (!po) trainingDay(S);
+  injuryDay(S);
   const ser = po && g ? seriesOf(S.userTeam) : null;
   if (po) poAfterDay(); else { S.day++; if (S.day >= S.schedule.length) poCreate(); }
   if (!g) { save(); return; }
@@ -706,7 +719,7 @@ function finishMatchday(m) {
   S.last = {
     label, h: g.h, a: g.a, hg: m.s[0].goals, ag: m.s[1].goals, ot: m.ot, so: m.so || null, day: S.day - 1,
     shotsP: m.s.map(s => s.shotsP), shots: m.s.map(s => s.shots), pp: m.s.map(s => `${s.ppG}/${s.ppO}`), pim: m.s.map(s => s.pim),
-    events: m.events.filter(e => ['goal', 'pen', 'info', 'so'].includes(e.type)).map(e => ({ type: e.type, side: e.side, text: e.text, t: e.t, tag: e.tag })),
+    events: m.events.filter(e => ['goal', 'pen', 'info', 'so', 'inj'].includes(e.type)).map(e => ({ type: e.type, side: e.side, text: e.text, t: e.t, tag: e.tag })),
     stars: threeStars(m),
   };
   save();
@@ -820,7 +833,7 @@ function tickerItem(e, m) {
   const team = e.side != null ? m.s[e.side].team : null;
   const col = team ? teamColor(team) : 'transparent';
   const time = e.t == null ? 'SO' : fmtT(e.t);
-  const ic = { goal: '🚨', pen: '⛔', save: '🧤', shot: '🏒', info: '📋', period: '⏱', minor: '✔', so: '🎯' }[e.type] || '•';
+  const ic = { goal: '🚨', pen: '⛔', save: '🧤', shot: '🏒', info: '📋', inj: '🚑', period: '⏱', minor: '✔', so: '🎯' }[e.type] || '•';
   return `<div class="tk tk-${e.type}" style="--tc:${col}"><span class="tk-t">${time}</span><span class="tk-i">${ic}</span><span class="tk-x">${esc(e.text)}${e.tag && e.tag !== 'SO' ? ` <em class="tag">${e.tag}</em>` : ''}</span></div>`;
 }
 
@@ -1000,7 +1013,7 @@ document.addEventListener('click', e => {
       const { p } = findPlayer(ui.neg.id);
       const r = makeOffer(S, p, ui.neg.offer, ui.neg.years, ui.neg.mode);
       ui.neg.msg = r.msg; ui.neg.ok = r.ok; ui.neg.done = !!r.done || (p.neg && p.neg.blocked);
-      if (r.done && ui.neg.mode !== 'ext' && !validLineup(me())) autoLineup(me());
+      if (r.done && ui.neg.mode !== 'ext' && !validLineup(me())) repairLineup(me());
       save(); negModal(); if (ui.screen !== 'match') { const m = $('#modal').innerHTML; render(); $('#modal').innerHTML = m; }
       break;
     }

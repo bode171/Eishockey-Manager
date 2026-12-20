@@ -193,29 +193,75 @@ function slotFactor(p, slot) {
   return 0.97;
 }
 
+const IMPORT_MAX = 9;                       // höchstens 9 Importspieler pro Spielbericht
+const isImport = p => p.nat !== 'DE';
+const groupOfP = p => p.pos === 'G' ? 'G' : p.pos === 'D' ? 'D' : 'F';
+
 function autoLineup(t) {
-  const avail = t.players.filter(p => !p.inj);
-  const fw = avail.filter(p => p.pos !== 'G' && p.pos !== 'D').sort((a, b) => b.ovr - a.ovr);
-  const used = new Set();
-  const best = pos => {
-    let p = fw.find(x => !used.has(x.id) && x.pos === pos) || fw.find(x => !used.has(x.id));
-    if (p) used.add(p.id);
-    return p;
-  };
-  const F = [];
-  for (let i = 0; i < 4; i++) {
-    const c = best('C'), lw = best('LW'), rw = best('RW');
-    F.push([lw.id, c.id, rw.id]);
+  const need = { F: 12, D: 6, G: 2 }, chosen = { F: [], D: [], G: [] }, used = new Set();
+  let imp = 0;
+  const pool = [...t.players].sort((a, b) => (b.pos === 'G') - (a.pos === 'G') || b.ovr - a.ovr); // Torhüter zuerst
+  const take = (p, g) => { chosen[g].push(p); used.add(p.id); if (isImport(p)) imp++; };
+  const passes = [p => !p.inj && (!isImport(p) || imp < IMPORT_MAX), p => !p.inj, () => true];
+  for (const ok of passes) {
+    for (const p of pool) { const g = groupOfP(p); if (!used.has(p.id) && ok(p) && chosen[g].length < need[g]) take(p, g); }
+    for (const p of pool) {   // zur Not Stürmer in der Abwehr und umgekehrt
+      if (used.has(p.id) || p.pos === 'G' || !ok(p)) continue;
+      const g = chosen.F.length < 12 ? 'F' : chosen.D.length < 6 ? 'D' : null;
+      if (g) take(p, g);
+    }
   }
-  const ds = avail.filter(p => p.pos === 'D').sort((a, b) => b.ovr - a.ovr);
-  const D = [];
+  const fw = chosen.F.sort((a, b) => b.ovr - a.ovr), fu = new Set();
+  const best = pos => { const p = fw.find(x => !fu.has(x.id) && x.pos === pos) || fw.find(x => !fu.has(x.id)); fu.add(p.id); return p; };
+  const F = [];
+  for (let i = 0; i < 4; i++) { const c = best('C'), lw = best('LW'), rw = best('RW'); F.push([lw.id, c.id, rw.id]); }
+  const ds = chosen.D.sort((a, b) => b.ovr - a.ovr), D = [];
   for (let i = 0; i < 3; i++) {
     let pair = [ds[i * 2], ds[i * 2 + 1]];
     if (pair[0].shoots === 'R' && pair[1].shoots === 'L') pair = [pair[1], pair[0]];
     D.push(pair.map(p => p.id));
   }
-  const gs = avail.filter(p => p.pos === 'G').sort((a, b) => b.ovr - a.ovr);
+  const gs = chosen.G.sort((a, b) => !!a.inj - !!b.inj || b.ovr - a.ovr);
   t.lineup = { F, D, G: [gs[0].id, gs[1].id] };
+}
+
+function importsInLineup(t) {
+  const map = new Map(t.players.map(p => [p.id, p]));
+  return lineupIds(t).filter(id => map.get(id) && isImport(map.get(id))).length;
+}
+
+/* Fehlende/verletzte Spieler ersetzen und Import-Limit einhalten, ohne die Aufstellung umzuwerfen */
+function repairLineup(t) {
+  if (!t.lineup) { autoLineup(t); return []; }
+  const map = new Map(t.players.map(p => [p.id, p]));
+  const inL = new Set(lineupIds(t)), changes = [];
+  const slots = [];
+  t.lineup.F.forEach(l => l.forEach((_, k) => slots.push([l, k, 'F', F_SLOTS[k]])));
+  t.lineup.D.forEach(l => l.forEach((_, k) => slots.push([l, k, 'D', 'D'])));
+  t.lineup.G.forEach((_, k) => slots.push([t.lineup.G, k, 'G', 'G']));
+  const imports = () => [...inL].filter(id => map.get(id) && isImport(map.get(id))).length;
+  const replace = (arr, k, g, needDE, kind) => {
+    const free = p => !inL.has(p.id) && !p.inj && (!needDE || !isImport(p));
+    const val = p => p.ovr * slotFactor(p, kind);   // passende Position bevorzugen
+    const c = t.players.filter(p => free(p) && groupOfP(p) === g).sort((a, b) => val(b) - val(a))[0]
+      || (g !== 'G' && t.players.filter(p => free(p) && p.pos !== 'G').sort((a, b) => val(b) - val(a))[0]);
+    if (!c) return false;
+    const old = map.get(arr[k]);
+    inL.delete(arr[k]); arr[k] = c.id; inL.add(c.id);
+    changes.push({ out: old, in: c });
+    return true;
+  };
+  for (const [arr, k, g, kind] of slots) {
+    const p = map.get(arr[k]);
+    if (p && !p.inj) continue;
+    const after = imports() - (p && isImport(p) ? 1 : 0);
+    if (!replace(arr, k, g, after >= IMPORT_MAX, kind)) { autoLineup(t); return [{ auto: true }]; }
+  }
+  while (imports() > IMPORT_MAX) {
+    const cand = slots.filter(([arr, k]) => isImport(map.get(arr[k]))).sort((a, b) => (a[2] === 'G') - (b[2] === 'G') || map.get(a[0][a[1]]).ovr - map.get(b[0][b[1]]).ovr);
+    if (!cand.some(([arr, k, g, kind]) => replace(arr, k, g, true, kind))) { autoLineup(t); return [{ auto: true }]; }
+  }
+  return changes;
 }
 
 function lineupIds(t) {
@@ -230,7 +276,8 @@ function validLineup(t) {
   const map = new Map(t.players.map(p => [p.id, p]));
   if (!ids.every(id => map.has(id))) return false;
   return t.lineup.G.every(id => map.get(id).pos === 'G') &&
-    [...t.lineup.F.flat(), ...t.lineup.D.flat()].every(id => map.get(id).pos !== 'G');
+    [...t.lineup.F.flat(), ...t.lineup.D.flat()].every(id => map.get(id).pos !== 'G') &&
+    ids.every(id => !map.get(id).inj) && importsInLineup(t) <= IMPORT_MAX;
 }
 
 function teamRating(t) {
@@ -315,6 +362,8 @@ function startNewSeason(S) {
   youthSeasonEnd(S, news);
   fillRosters(S, news);
   refreshFreeAgents(S);
+  S.teams.forEach(t => t.players.forEach(p => delete p.inj));   // über den Sommer heilt alles aus
+  S.fa.forEach(p => delete p.inj);
   for (const t of S.teams) if (t.id !== S.userTeam || !validLineup(t)) autoLineup(t);
   S.teams.forEach(t => t.players.forEach(p => p.ovr0 = p.ovr));
   S.season++;

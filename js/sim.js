@@ -67,7 +67,7 @@ class Match {
       tactic: team.tactic || 'bal', usage: team.usage || 'normal',
       pulled: false, toUsed: false, toBoost: 0, gChanged: false, ai: true,
       goals: 0, shots: 0, shotsP: [0, 0, 0, 0], ppG: 0, ppO: 0, pim: 0,
-      pens: [], out: new Set(), curF: 0, curD: 0, fT: [0, 0, 0, 0], dT: [0, 0, 0], otShift: 0,
+      pens: [], out: new Set(), inj: [], curF: 0, curD: 0, fT: [0, 0, 0, 0], dT: [0, 0, 0], otShift: 0,
     };
   }
 
@@ -215,6 +215,7 @@ class Match {
       });
     });
     const order = Math.random() < 0.5 ? [0, 1] : [1, 0];
+    for (const i of order) this._maybeInjury(i);
     for (const i of order) this._maybePenalty(i);
     for (const i of order) { if (this.done) break; this._maybeShot(i); }
     if (this.done) return;
@@ -244,6 +245,17 @@ class Match {
 
   runToEnd() { let n = 0; while (!this.done && n++ < 5000) { this.step(); this.breakFlag = null; } }
   runToBreak() { let n = 0; while (!this.done && !this.breakFlag && n++ < 5000) this.step(); }
+
+  _maybeInjury(i) {
+    const s = this.s[i];
+    if (this.phase === 'so' || s.inj.length >= 2 || Math.random() > 0.0015) return;
+    const cand = this.cur[i].all.filter(p => !s.out.has(p.id));
+    if (!cand.length) return;
+    const p = U.wpick(cand, x => 1.4 - x.a.phy / 100);
+    const inj = rollInjury();
+    s.out.add(p.id); s.inj.push({ pid: p.id, ...inj });
+    this.ev('inj', i, `${short(p)} (${s.team.short}) verletzt sich (${inj.type}) und muss in die Kabine`);
+  }
 
   _maybePenalty(i) {
     const s = this.s[i];
@@ -369,7 +381,19 @@ class Match {
 }
 
 /* Statistik nach Spielende auf die Spieler übertragen */
+const INJ_TYPES = [
+  ['Prellung', 1, 3, 30], ['Zerrung', 2, 6, 22], ['Gehirnerschütterung', 3, 12, 12], ['Schulterverletzung', 5, 16, 10],
+  ['Knieverletzung', 6, 24, 9], ['Handbruch', 8, 18, 6], ['Leistenverletzung', 3, 10, 11],
+];
+function rollInjury() {
+  const [type, a, b] = U.wpick(INJ_TYPES, x => x[3]);
+  return { type, days: U.int(a, b) };
+}
 function applyMatchStats(m, po) {
+  m.s.forEach(s => s.inj.forEach(x => {
+    const p = s.team.players.find(q => q.id === x.pid);
+    if (p) p.inj = { type: x.type, days: Math.max(x.days, p.inj ? p.inj.days : 0) };
+  }));
   const w = m.winner();
   const SK = po ? 'pst' : 'st', GK = po ? 'pgst' : 'gst';
   m.s.forEach((s, i) => {

@@ -67,6 +67,13 @@ function trainingDay(S) {
   }
   const yctx = { prog: I.prog, fac: facFactor(tr.ylvl), play: true };
   S.youth.forEach(p => applyGain(p, devGain(S, p, yctx), tr.focus === 'gk' ? 'gk' : 'bal'));
+  // hartes Training: mehr Verletzungsgefahr
+  const risk = { light: 0, normal: 0.012, hard: 0.05 }[tr.int];
+  if (Math.random() < risk) {
+    const ut = S.teams[S.userTeam];
+    const p = U.pick(ut.players.filter(x => !x.inj));
+    if (p) { const r = rollInjury(); p.inj = { type: r.type + ' (Training)', days: Math.min(r.days, 5) }; }
+  }
   // Unterhalt für Trainingszentrum und Nachwuchs
   const t = S.teams[S.userTeam];
   const upkeep = Math.round((50000 * tr.fac + 40000 * tr.ylvl) / S.schedule.length);
@@ -142,4 +149,29 @@ function youthSeasonEnd(S, news) {
   const best = fresh.reduce((a, b) => potRange(b)[1] > potRange(a)[1] ? b : a);
   news.push(`Neuer Nachwuchsjahrgang: ${n} Spieler. Größtes Talent: ${best.first} ${best.last} (${best.pos}, ${best.age} J.).`);
   S.train.stars = S.train.stars.filter(id => S.teams[S.userTeam].players.some(p => p.id === id));
+}
+
+/* ---------- Verletzungen: Heilung und Aufstellungen ---------- */
+function injuryDay(S) {
+  const ut = S.teams[S.userTeam];
+  const msgs = [];   // erst Verletzung, dann Folgen für die Aufstellung
+  for (const t of S.teams) for (const p of t.players) {
+    if (!p.inj) continue;
+    if (!p.inj.seen) {
+      p.inj.seen = true;
+      if (t === ut) msgs.push({ s: S.season, text: `🩹 ${p.first} ${p.last} ist verletzt (${p.inj.type}) und fällt ${p.inj.days === 1 ? 'ein Spiel' : `etwa ${p.inj.days} Spiele`} aus.` });
+      continue;
+    }
+    if (--p.inj.days <= 0) {
+      delete p.inj;
+      if (t === ut) msgs.push({ s: S.season, text: `✅ ${p.first} ${p.last} ist wieder fit${lineupIds(t).includes(p.id) ? '' : ' – du kannst ihn wieder aufstellen'}.` });
+    }
+  }
+  S.fa.forEach(p => { if (p.inj && --p.inj.days <= 0) delete p.inj; });
+  S.teams.forEach(t => { if (t !== ut) autoLineup(t); });
+  const ch = repairLineup(ut);
+  if (ch.length && ch[0].auto) msgs.push({ s: S.season, text: 'Deine Aufstellung wurde wegen Verletzungen automatisch neu erstellt.' });
+  else ch.forEach(c => msgs.push({ s: S.season, text: `Aufstellung angepasst: ${c.in.first} ${c.in.last} ersetzt ${c.out ? c.out.first + ' ' + c.out.last : 'eine Lücke'}${c.out && !c.out.inj ? ' (Import-Limit)' : ''}.` }));
+  S.news.unshift(...msgs);
+  S.news = S.news.slice(0, 30);
 }

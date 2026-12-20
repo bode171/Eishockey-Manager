@@ -1,5 +1,5 @@
 /* Offline-Unterstützung: erst Netz, sonst Zwischenspeicher */
-const CACHE = 'ehm-v5';
+const CACHE = 'ehm-v6';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/data.js', 'js/sim.js', 'js/finance.js', 'js/transfer.js', 'js/training.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });

@@ -201,7 +201,7 @@ function releasePlayer(S, p) {
   t.players.splice(t.players.indexOf(p), 1);
   delete p.ext; delete p.neg; delete p.listed; p.greed = null;
   S.fa.push(p);
-  if (!validLineup(t)) autoLineup(t);
+  if (!validLineup(t)) repairLineup(t);
   S.news.unshift({ s: S.season, text: `${p.first} ${p.last} wurde entlassen (Abfindung ${fmtE(cost)}).` });
   return cost;
 }

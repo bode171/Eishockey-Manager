@@ -24,6 +24,8 @@ Das schwarze Fenster offen lassen, solange du spielst.
 - Scouting: Stärke fremder Spieler nur als Schätzung (je mehr du weißt, desto genauer), Scouts beobachten Spieler, Scouting-Reisen nach Nordamerika, Skandinavien, Tschechien/Slowakei oder in DEL2/Nachwuchs finden neue Spieler
 - Training: Schwerpunkt (Offensive, Defensive, Skating, Torhüter …) und Intensität; Frische beeinflusst die Leistung am Spieltag; bis zu 3 Förderspieler; Trainingszentrum ausbauen. Junge Spieler entwickeln sich im Lauf der Saison, ältere bauen ab
 - Nachwuchs (U20): eigene Talente mit geschätztem Potenzial, ab 17 in den Profikader holen, jedes Jahr ein neuer Jahrgang, Nachwuchsleistungszentrum ausbauen
+- Verletzungen: im Spiel (Meldung im Live-Ticker) und bei hartem Training, Ausfall von einem bis rund 24 Spielen; verletzte Spieler werden automatisch durch passende Ersatzleute ersetzt; über den Sommer heilt alles aus
+- Import-Limit: höchstens 9 Importspieler (ohne deutschen Pass) pro Spiel; Importspieler sind mit farbigem Länderkürzel markiert
 
 ## Dateien
 - `js/data.js` – Vereine, Spieler-Generator, Aufstellung, Spielplan
