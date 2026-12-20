@@ -2,12 +2,12 @@
 /* Finanzen, Verträge, Vereinslose, Saisonwechsel */
 
 const ROSTER_MAX = 32;
-const INC_LABEL = { tickets: 'Ticketverkauf', catering: 'Gastronomie & Fanartikel', sponsor: 'Sponsoren', tv: 'TV & Liga' };
-const EXP_LABEL = { salaries: 'Spielergehälter', ops: 'Spielbetrieb & Halle', travel: 'Reisekosten', severance: 'Abfindungen' };
+const INC_LABEL = { tickets: 'Ticketverkauf', catering: 'Gastronomie & Fanartikel', sponsor: 'Sponsoren', tv: 'TV & Liga', transfers: 'Transfererlöse' };
+const EXP_LABEL = { salaries: 'Spielergehälter', ops: 'Spielbetrieb & Halle', travel: 'Reisekosten', severance: 'Abfindungen', transfers: 'Ablösesummen', scouting: 'Scouting' };
 const round5k = v => Math.round(v / 5000) * 5000;
 
 function emptyBook() {
-  return { inc: { tickets: 0, catering: 0, sponsor: 0, tv: 0 }, exp: { salaries: 0, ops: 0, travel: 0, severance: 0 } };
+  return { inc: { tickets: 0, catering: 0, sponsor: 0, tv: 0, transfers: 0 }, exp: { salaries: 0, ops: 0, travel: 0, severance: 0, transfers: 0, scouting: 0 } };
 }
 const sumObj = o => Object.values(o).reduce((a, b) => a + b, 0);
 
@@ -32,6 +32,9 @@ function ensureEconomy(S) {
   S.news = S.news || [];
   for (const t of S.teams) if (!t.fin) initFinance(t, teamRating(t));
   if (!S.fa) S.fa = genFreeAgents(S, 18);
+  const e = emptyBook();
+  for (const t of S.teams) { t.fin.cur.inc = { ...e.inc, ...t.fin.cur.inc }; t.fin.cur.exp = { ...e.exp, ...t.fin.cur.exp }; }
+  ensureTransfers(S);
 }
 
 function payroll(t) { return t.players.reduce((s, p) => s + p.salary, 0); }
@@ -118,27 +121,50 @@ function demandFor(p, fa) {
 
 const canExtend = (S, p) => p.contract <= 1 && !p.ext && !(p.neg && p.neg.s === S.season && p.neg.blocked);
 
-/* Angebot an einen eigenen Spieler (Verlängerung) oder einen Vereinslosen */
-function makeOffer(S, p, offer, years, fa) {
+/* Angebot an einen Spieler. mode: 'ext' (Verlängerung), 'fa' (vereinslos), 'find' (Scouting-Fund), 'tr' (Transfer von anderem Club) */
+function demandMode(S, p, mode) {
+  if (mode === 'fa') return demandFor(p, true);
+  if (mode === 'tr') return Math.max(round5k(demandFor(p, false) * 1.1), round5k(p.salary * 1.05));
+  return demandFor(p, false);
+}
+function makeOffer(S, p, offer, years, mode) {
+  if (mode === true) mode = 'fa';
+  if (!mode || mode === false) mode = 'ext';
+  const sign = mode !== 'ext';
   const t = S.teams[S.userTeam];
-  if (fa) {
+  const fee = mode === 'find' ? p.fee || 0 : mode === 'tr' ? (p.tneg && p.tneg.agreed) || 0 : 0;
+  if (sign) {
+    if (!transferOpen(S)) return { ok: false, msg: 'Die Transferfrist ist abgelaufen. Neue Spieler kannst du erst wieder vor der nächsten Saison holen.' };
     if (t.players.length >= ROSTER_MAX) return { ok: false, msg: `Der Kader ist voll (höchstens ${ROSTER_MAX} Spieler).` };
     if (payroll(t) + offer > t.budget) return { ok: false, msg: `Das sprengt dein Gehaltsbudget: Es bleiben nur ${fmtE(Math.max(0, t.budget - payroll(t)))}.` };
+    if (fee > t.fin.cash) return { ok: false, msg: `Für die Ablöse von ${fmtE(fee)} reicht dein Kontostand nicht.` };
   } else if (payrollNext(t) + offer > t.budget) {
     return { ok: false, msg: `Für die nächste Saison bleiben im Budget nur ${fmtE(Math.max(0, t.budget - payrollNext(t)))}.` };
   }
   if (!p.neg || p.neg.s !== S.season) p.neg = { s: S.season, tries: 0, blocked: false };
   if (p.neg.blocked) return { ok: false, msg: `${p.last} will nicht mehr mit dir verhandeln.` };
-  const dem = demandFor(p, fa), wish = wishYears(p);
+  const dem = demandMode(S, p, mode), wish = wishYears(p);
   const ratio = offer / dem * (1 - 0.03 * Math.abs(years - wish));
   if (ratio >= 1 || (ratio >= 0.9 && Math.random() < (ratio - 0.9) * 8)) {
-    if (fa) {
-      S.fa.splice(S.fa.indexOf(p), 1);
+    if (sign) {
+      let from = '';
+      if (mode === 'fa') S.fa.splice(S.fa.indexOf(p), 1);
+      else if (mode === 'find') { S.finds.splice(S.finds.indexOf(p), 1); from = ` (${p.origin})`; }
+      else {
+        const src = teamOf(S, p);
+        src.players.splice(src.players.indexOf(p), 1);
+        autoLineup(src);
+        src.fin.cash += fee; src.fin.cur.inc.transfers += fee;
+        from = ` von den ${src.nick}`;
+      }
+      if (fee) { t.fin.cash -= fee; t.fin.cur.exp.transfers += fee; }
       const used = new Set(t.players.map(x => x.num));
       if (used.has(p.num) || !p.num) p.num = pickNum(p.pos, used);
-      p.salary = offer; p.contract = years; delete p.neg;
+      p.salary = offer; p.contract = years;
+      delete p.neg; delete p.tneg; delete p.fee; delete p.origin; delete p.listed;
       t.players.push(p);
-      S.news.unshift({ s: S.season, text: `${p.first} ${p.last} unterschreibt für ${years} ${years === 1 ? 'Jahr' : 'Jahre'} (${fmtE(offer)} pro Saison).` });
+      S.kn[p.id] = 100;
+      S.news.unshift({ s: S.season, text: `${p.first} ${p.last} wechselt${from} zu uns: ${years} ${years === 1 ? 'Jahr' : 'Jahre'}, ${fmtE(offer)} pro Saison${fee ? `, Ablöse ${fmtE(fee)}` : ''}.` });
     } else {
       p.ext = { years, salary: offer };
       S.news.unshift({ s: S.season, text: `${p.first} ${p.last} verlängert bis ${S.season + 1 + years} (${fmtE(offer)} pro Saison).` });
@@ -172,7 +198,7 @@ function releasePlayer(S, p) {
   const cost = severanceFor(S, p);
   t.fin.cash -= cost; t.fin.cur.exp.severance += cost;
   t.players.splice(t.players.indexOf(p), 1);
-  delete p.ext; delete p.neg; p.greed = null;
+  delete p.ext; delete p.neg; delete p.listed; p.greed = null;
   S.fa.push(p);
   if (!validLineup(t)) autoLineup(t);
   S.news.unshift({ s: S.season, text: `${p.first} ${p.last} wurde entlassen (Abfindung ${fmtE(cost)}).` });

@@ -120,10 +120,10 @@ function salaryFor(p) {
 function emptyStats() { return { gp: 0, g: 0, a: 0, pim: 0, pm: 0, sog: 0 }; }
 function emptyGStats() { return { gp: 0, sa: 0, ga: 0, w: 0, so: 0 }; }
 
-function genPlayer(pos, target, off, usedNames) {
+function genPlayer(pos, target, off, usedNames, forceNat) {
   target = U.clamp(Math.round(target), 35, 90);
   const imp = Math.random() < (off >= 4 ? 0.55 : off >= -2 ? 0.28 : 0.07);
-  const nat = imp ? U.wpick(IMPORT_NATS, x => x[1])[0] : 'DE';
+  const nat = forceNat || (imp ? U.wpick(IMPORT_NATS, x => x[1])[0] : 'DE');
   const pool = NAMES[NAT_POOL[nat]];
   let first, last, tries = 0;
   do { first = U.pick(pool.f); last = U.pick(pool.l); tries++; } while (usedNames.has(first + last) && tries < 30);
@@ -294,6 +294,7 @@ function genLeague() {
 function startNewSeason(S) {
   ensureEconomy(S);
   financeSeasonEnd(S);
+  transfersSeasonEnd(S);
   const news = contractsRollover(S);
   const develop = p => {
     p.age++;

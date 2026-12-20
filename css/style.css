@@ -241,6 +241,20 @@ div.notice { cursor: default; }
 .fa-ico { width: 40px; height: 44px; display: grid; place-items: center; background: var(--surface2); border-radius: 10px; font-weight: 800; color: var(--muted); }
 .sheet .btn.big { margin-top: 4px; }
 
+/* Transfers & Scouting */
+.ovr.est { min-width: 52px; font-size: 12px; opacity: .85; background-image: repeating-linear-gradient(135deg, transparent 0 6px, #ffffff33 6px 9px); }
+.bar i.fuzzy { opacity: .6; }
+.kbar { display: grid; grid-template-columns: 110px 1fr 44px; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+.kbar .bbar-t { margin: 0; } .kbar b { text-align: right; color: var(--text); }
+.offer { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; font-size: 14px; }
+.offer-btns { display: flex; gap: 6px; }
+.job { display: grid; grid-template-columns: 1fr 120px auto; gap: 10px; align-items: center; background: var(--bg2); border-radius: 12px; padding: 6px 6px 6px 12px; margin-bottom: 6px; }
+.job .bbar-t { margin: 0; }
+.linkish { background: none; border: 0; text-align: left; cursor: pointer; padding: 0; }
+.regions { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.region { text-align: left; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-height: 96px; }
+.region:hover { border-color: var(--accent); } .region small { color: var(--muted); font-size: 12.5px; } .region span { margin-top: auto; font-weight: 700; color: var(--accent); font-size: 13px; }
+
 /* Tablet */
 @media (max-width: 1000px) {
   .grid2 { grid-template-columns: 1fr; }
@@ -288,6 +302,9 @@ div.notice { cursor: default; }
   .ticker { max-height: 42vh; }
   .ticker.static { max-height: none; }
   .stars3 { grid-template-columns: 1fr; }
+  .offer { grid-template-columns: 30px 1fr; } .offer-btns { grid-column: 1 / -1; } .offer-btns .btn { flex: 1; }
+  .job { grid-template-columns: 1fr 70px auto; }
+  .prow.crow .badge { display: none; }
   .frow { grid-template-columns: 1fr 70px 96px; } .frow small { display: none; }
   .ticket .btn { min-width: 0; padding: 8px 6px; }
   .kpis b { font-size: 17px; }

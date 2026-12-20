@@ -20,10 +20,13 @@ Das schwarze Fenster offen lassen, solange du spielst.
 - Gehaltsbudget vom Vorstand, das sich nach jeder Saison an den Einnahmen orientiert
 - Verträge: Verlängern im letzten Vertragsjahr mit Verhandlung (Gehalt und Laufzeit, höchstens 3 Versuche), Entlassen gegen Abfindung, vereinslose Spieler verpflichten
 - Saisonwechsel: Spieler ohne neuen Vertrag gehen, Nachwuchs rückt bei Bedarf auf, Neuigkeiten auf der Übersicht
+- Transfermarkt: vereinslose Spieler und Spieler anderer Clubs (Ablöse mit dem Club verhandeln, danach Vertrag mit dem Spieler), Transferliste und Angebote anderer Clubs für deine Spieler, Transferfrist nach drei Vierteln der Hauptrunde
+- Scouting: Stärke fremder Spieler nur als Schätzung (je mehr du weißt, desto genauer), Scouts beobachten Spieler, Scouting-Reisen nach Nordamerika, Skandinavien, Tschechien/Slowakei oder in DEL2/Nachwuchs finden neue Spieler
 
 ## Dateien
 - `js/data.js` – Vereine, Spieler-Generator, Aufstellung, Spielplan
 - `js/sim.js` – Spiel-Engine (1 Schritt = 20 Sekunden Spielzeit)
 - `js/finance.js` – Finanzen, Verträge, Vereinslose, Saisonwechsel
+- `js/transfer.js` – Transfers und Scouting
 - `js/app.js` – Oberfläche
 - `css/style.css` – Aussehen
