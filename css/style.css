@@ -295,6 +295,11 @@ div.notice { cursor: default; }
 .build-h { display: flex; gap: 10px; align-items: center; } .build-h b { display: block; } .build-i { font-size: 26px; }
 .notice .bbar-t { margin-top: 8px; }
 
+/* Fehleranzeige */
+.errbox { display: grid; gap: 10px; } .errbox h2 { margin: 0; }
+.errmsg { white-space: pre-wrap; background: #0b1424; border-radius: 8px; padding: 8px 10px; font-size: 12px; color: #fca5a5; max-height: 140px; overflow: auto; margin: 0; }
+.ver { margin-top: 14px; opacity: .6; }
+
 /* Tablet */
 @media (max-width: 1000px) {
   .grid2 { grid-template-columns: 1fr; }

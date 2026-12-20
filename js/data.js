@@ -1,5 +1,6 @@
 'use strict';
 /* Daten: Vereine, Spieler-Generator, Aufstellung, Spielplan */
+var EHM_V = window.EHM_V || (window.EHM_V = {}); EHM_V.data = 10;   // Versionskennung: alle Dateien müssen zusammenpassen
 
 const U = {
   int: (a, b) => a + Math.floor(Math.random() * (b - a + 1)),

@@ -1,5 +1,6 @@
 'use strict';
 /* Transfers und Scouting */
+var EHM_V = window.EHM_V || (window.EHM_V = {}); EHM_V.transfer = 10;   // Versionskennung: alle Dateien müssen zusammenpassen
 
 const SCOUT_SLOTS = 3;
 const SCOUT_JOB_COST = 1500;   // pro Spieltag und beobachtetem Spieler

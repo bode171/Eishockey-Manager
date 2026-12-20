@@ -1,5 +1,6 @@
 'use strict';
 /* Training, Spielerentwicklung und Nachwuchs */
+var EHM_V = window.EHM_V || (window.EHM_V = {}); EHM_V.training = 10;   // Versionskennung: alle Dateien müssen zusammenpassen
 
 const FOCUS = {
   bal: { label: 'Ausgewogen', desc: 'Alle Bereiche gleichmäßig.', w: { sch: 1, pas: 1, sko: 1, def: 1, phy: 1 } },

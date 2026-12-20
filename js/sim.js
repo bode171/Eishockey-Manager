@@ -1,5 +1,6 @@
 'use strict';
 /* Spiel-Engine: ein Tick = 20 Sekunden Spielzeit */
+var EHM_V = window.EHM_V || (window.EHM_V = {}); EHM_V.sim = 10;   // Versionskennung: alle Dateien müssen zusammenpassen
 
 const TICK = 20, P_TICKS = 60, REG_TICKS = 180, OT_TICKS = 15;
 const USAGE = {

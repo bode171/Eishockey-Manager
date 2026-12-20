@@ -1,5 +1,6 @@
 'use strict';
 /* Stadion & Infrastruktur, Sponsoren (nur dein Verein) */
+var EHM_V = window.EHM_V || (window.EHM_V = {}); EHM_V.club = 10;   // Versionskennung: alle Dateien müssen zusammenpassen
 
 /* ---------- Stadion & Infrastruktur ---------- */
 const BUILDINGS = {

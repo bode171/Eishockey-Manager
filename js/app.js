@@ -1,7 +1,43 @@
 'use strict';
 /* Oberfläche */
+var EHM_V = window.EHM_V || (window.EHM_V = {}); EHM_V.app = 10;   // Versionskennung: alle Dateien müssen zusammenpassen
 
 const KEY = 'ehm_save_v1';
+const APP_BUILD = 10;
+const APP_FILES = ['data', 'sim', 'finance', 'transfer', 'training', 'club', 'app'];
+
+/* ---------- Fehler sichtbar machen statt still zu scheitern ---------- */
+async function clearCachesAndReload() {
+  try {
+    if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+  } catch (e) { /* egal, trotzdem neu laden */ }
+  location.replace(location.pathname + '?r=' + Date.now());
+}
+function showError(title, err) {
+  const msg = err ? String(err && err.message || err) : '';
+  const box = document.getElementById('modal') || document.body;
+  box.innerHTML = `<div class="overlay"><div class="sheet errbox"><h2>⚠ ${title}</h2>
+    <p>Keine Sorge, dein Spielstand ist noch gespeichert. Tippe auf <b>Neu laden</b> – das lädt die neueste Version des Spiels.</p>
+    ${msg ? `<pre class="errmsg">${String(msg).replace(/[<>&]/g, '')}</pre>` : ''}
+    <p class="muted small">Version ${APP_BUILD}. Falls es wieder passiert, schick diesen Text an Claude.</p>
+    <button class="btn primary big" onclick="clearCachesAndReload()">Neu laden</button>
+    <button class="btn big" onclick="exportSave()">Spielstand als Datei sichern</button>
+    <button class="btn big" onclick="document.getElementById('modal').innerHTML=''">Schließen</button></div></div>`;
+}
+function exportSave() {
+  const data = S ? JSON.stringify(S) : localStorage.getItem(KEY);
+  if (!data) return toast('Kein Spielstand vorhanden');
+  const blob = new Blob([data], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `eishockey-manager-${S ? S.season + '-spieltag' + S.day : 'sicherung'}.json`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+window.addEventListener('error', e => showError('Da ist etwas schiefgelaufen', e.error || e.message));
+window.addEventListener('unhandledrejection', e => showError('Da ist etwas schiefgelaufen', e.reason));
+/* Passen alle Programmdateien zusammen? Sonst hat der Browser alte Dateien zwischengespeichert. */
+function filesMismatch() { return APP_FILES.filter(f => (window.EHM_V || {})[f] !== APP_BUILD); }
 let S = null;
 const ui = { screen: 'home', sel: null, match: null, timer: null, speed: 3, paused: false, pauseMsg: null, statsTab: 'sk', squadTab: 'kader', faFilter: 'all', mkTab: 'fa', neg: null, newTeam: null, cycles: 4, tickerN: 0, coachKey: '', matchOver: false };
 
@@ -217,6 +253,7 @@ function startScreen() {
       <p class="muted">Stelle dein Team auf, coache live von der Bank und führe deinen Verein an die Tabellenspitze.</p>
       ${saved ? `<button class="btn primary big" data-act="continue">Weiterspielen<small>${esc(saved.teams[saved.userTeam].name)} · Spieltag ${saved.day + 1}</small></button>` : ''}
       <button class="btn ${saved ? '' : 'primary'} big" data-act="newgame">Neue Karriere</button>
+      <p class="muted small ver">Version ${APP_BUILD}</p>
     </div></div>`;
 }
 
@@ -283,13 +320,13 @@ function newScreen() {
         <button class="${ui.cycles === 2 ? 'on' : ''}" data-act="cycles" data-v="2">Kurz · 26 Spiele</button>
         <button class="${ui.cycles === 4 ? 'on' : ''}" data-act="cycles" data-v="4">Normal · 52 Spiele</button>
       </div></div>
-    <div class="field"><span>Wähle deinen Verein</span></div>
+    <div class="field"><span>Wähle deinen Verein <small class="muted">– tippe einen an, danach kannst du Name und Logo ändern</small></span></div>
     <div class="team-grid">
       ${teams.map(({ t, r }) => `<button class="team-card ${ui.newTeam === t.id ? 'on' : ''}" data-act="pickteam" data-id="${t.id}">
         ${logo(t, 44)}<div><b>${esc(t.name)}</b><small>${esc(t.arena)}</small><div>${stars(r)} <span class="muted small">Etat ${EUR.format(t.budget)}</span></div></div></button>`).join('')}
     </div>
     ${ui.newTeam != null ? clubEditor() : ''}
-    <div class="sticky-actions"><button class="btn" data-act="toStart">Zurück</button><button class="btn" data-act="reroll">Neue Liga würfeln</button><button class="btn primary" data-act="startgame" ${ui.newTeam == null ? 'disabled' : ''}>Saison starten</button></div>
+    <div class="sticky-actions"><button class="btn" data-act="toStart">Zurück</button><button class="btn" data-act="reroll">Neue Liga würfeln</button><button class="btn primary" data-act="startgame">Saison starten</button></div>
   </div>`;
 }
 
@@ -1094,7 +1131,13 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, m = ui.match;
   switch (act) {
     case 'nav': ui.screen = el.dataset.k; ui.sel = null; render(); window.scrollTo(0, 0); break;
-    case 'continue': S = load(); ensureEconomy(S); ui.screen = 'home'; render(); break;
+    case 'continue': {
+      const st = load();
+      if (!st) { toast('Kein Spielstand gefunden – starte eine neue Karriere.'); break; }
+      try { S = st; ensureEconomy(S); ui.screen = 'home'; render(); }
+      catch (e) { S = null; showError('Der Spielstand konnte nicht geladen werden', e); }
+      break;
+    }
     case 'newgame': ui.screen = 'new'; ui.newTeam = null; draftLeague = null; render(); break;
     case 'toStart': ui.screen = S ? 'home' : 'start'; render(); break;
     case 'cycles': ui.mgr = $('#mgr').value; ui.cycles = +el.dataset.v; render(); break;
@@ -1104,6 +1147,7 @@ document.addEventListener('click', e => {
     case 'clubsym': ui.mgr = $('#mgr').value; ui.custom.sym = el.dataset.v; render(); break;
     case 'reroll': ui.mgr = $('#mgr').value; draftLeague = null; ui.newTeam = null; render(); break;
     case 'startgame': {
+      if (ui.newTeam == null) { toast('Bitte tippe zuerst einen Verein an.'); $('.team-grid') && $('.team-grid').scrollIntoView({ behavior: 'smooth', block: 'center' }); break; }
       const name = ($('#mgr').value || '').trim() || 'Trainer';
       const why = applyCustom(draftLeague[ui.newTeam], draftLeague);
       if (why) { toast(why); $('#clubName') && $('#clubName').focus(); break; }
@@ -1184,14 +1228,7 @@ document.addEventListener('click', e => {
         localStorage.removeItem(KEY); S = null; $('#modal').innerHTML = ''; ui.screen = 'new'; ui.newTeam = null; draftLeague = null; render();
       }
       break;
-    case 'export': {
-      const blob = new Blob([JSON.stringify(S)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `eishockey-manager-${S.season}-spieltag${S.day}.json`;
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      break;
-    }
+    case 'export': exportSave(); break;
     case 'autolineup': autoLineup(me()); ui.sel = null; save(); render(); toast('Aufstellung nach Stärke sortiert'); break;
     case 'tactic': me().tactic = el.dataset.v; save(); render(); break;
     case 'usage': me().usage = el.dataset.v; save(); render(); break;
@@ -1237,9 +1274,19 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- Start ---------- */
-S = load();
-ui.screen = 'start';
-render();
+(function boot() {
+  const bad = filesMismatch();
+  if (bad.length) {
+    // gemischte alte/neue Dateien: einmal automatisch alles frisch laden
+    if (!sessionStorage.getItem('ehm_reloaded')) { sessionStorage.setItem('ehm_reloaded', '1'); clearCachesAndReload(); return; }
+    showError('Alte Programmdateien im Zwischenspeicher', 'Nicht aktuell: ' + bad.join(', '));
+    return;
+  }
+  sessionStorage.removeItem('ehm_reloaded');
+  S = load();
+  ui.screen = 'start';
+  render();
+})();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

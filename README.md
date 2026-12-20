@@ -3,7 +3,7 @@
 Ein moderner Eishockey-Manager als Web-App (PWA) für PC, iPad und iPhone.
 
 ## Starten (PC)
-Doppelklick auf **`Spiel starten.bat`**. Der Browser öffnet sich mit http://localhost:8080.
+Doppelklick auf **`Spiel starten.bat`**. Der Browser öffnet sich mit http://localhost:8080. Im schwarzen Fenster steht zusätzlich die Adresse für iPad/iPhone im selben WLAN. Ist Port 8080 belegt, nimmt das Programm den nächsten freien (8081 …) – dort gibt es dann einen eigenen Spielstand.
 Das schwarze Fenster offen lassen, solange du spielst.
 
 ## Was schon geht (Version 0.1)

@@ -1,5 +1,6 @@
 'use strict';
 /* Finanzen, Verträge, Vereinslose, Saisonwechsel */
+var EHM_V = window.EHM_V || (window.EHM_V = {}); EHM_V.finance = 10;   // Versionskennung: alle Dateien müssen zusammenpassen
 
 const ROSTER_MAX = 32;
 const INC_LABEL = { tickets: 'Ticketverkauf', catering: 'Gastronomie & Fanartikel', sponsor: 'Sponsoren', tv: 'TV & Liga', transfers: 'Transfererlöse', vip: 'VIP-Logen', events: 'Events & Hallenvermietung' };
