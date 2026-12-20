@@ -279,41 +279,46 @@ function matchDate(year, day) {
 
 function newGameState(manager, teamIdx, cycles, teams) {
   return {
-    v: 1, manager, userTeam: teamIdx, season: 2026, day: 0, cycles,
-    schedule: makeSchedule(teams.length, cycles), teams, last: null,
+    v: 3, manager, userTeam: teamIdx, season: 2026, day: 0, cycles,
+    schedule: makeSchedule(teams.length, cycles), teams, last: null, news: [], fa: null,
   };
 }
 
 function genLeague() {
   const qs = U.shuffle([73, 72, 71, 70, 70, 69, 68, 68, 67, 66, 66, 65, 64, 63]);
   const usedNames = new Set();
-  return TEAM_DEFS.map((d, i) => genTeam(d, i, qs[i], usedNames));
+  return TEAM_DEFS.map((d, i) => { const t = genTeam(d, i, qs[i], usedNames); initFinance(t, qs[i]); return t; });
 }
 
 /* ---------- Neue Saison ---------- */
 function startNewSeason(S) {
-  for (const t of S.teams) {
-    for (const p of t.players) {
-      p.age++;
-      let delta;
-      if (p.age <= 23) delta = Math.min(U.int(1, 5), Math.max(0, p.pot - p.ovr));
-      else if (p.age <= 28) delta = U.int(-1, 2);
-      else if (p.age <= 31) delta = U.int(-2, 0);
-      else delta = U.int(-4, -1);
-      for (const k in p.a) p.a[k] = U.clamp(p.a[k] + delta, 25, 96);
-      p.ovr = ovrOf(p);
-      if (p.pot < p.ovr) p.pot = p.ovr;
-      p.contract--;
-      if (p.contract <= 0) { p.contract = U.int(1, 3); p.salary = salaryFor(p); }
-      p.st = emptyStats();
-      if (p.pos === 'G') p.gst = emptyGStats();
-      delete p.pst; delete p.pgst;
-    }
-    if (t.id !== S.userTeam || !validLineup(t)) autoLineup(t);
-  }
+  ensureEconomy(S);
+  financeSeasonEnd(S);
+  const news = contractsRollover(S);
+  const develop = p => {
+    p.age++;
+    let delta;
+    if (p.age <= 23) delta = Math.min(U.int(1, 5), Math.max(0, p.pot - p.ovr));
+    else if (p.age <= 28) delta = U.int(-1, 2);
+    else if (p.age <= 31) delta = U.int(-2, 0);
+    else delta = U.int(-4, -1);
+    for (const k in p.a) p.a[k] = U.clamp(p.a[k] + delta, 25, 96);
+    p.ovr = ovrOf(p);
+    if (p.pot < p.ovr) p.pot = p.ovr;
+    p.st = emptyStats();
+    if (p.pos === 'G') p.gst = emptyGStats();
+    delete p.pst; delete p.pgst;
+  };
+  S.teams.forEach(t => t.players.forEach(develop));
+  S.fa.forEach(develop);
+  fillRosters(S, news);
+  refreshFreeAgents(S);
+  for (const t of S.teams) if (t.id !== S.userTeam || !validLineup(t)) autoLineup(t);
   S.season++;
   S.day = 0;
   S.schedule = makeSchedule(S.teams.length, S.cycles);
   S.last = null;
   S.po = null;
+  news.forEach(text => S.news.unshift({ s: S.season, text }));
+  S.news = S.news.slice(0, 30);
 }

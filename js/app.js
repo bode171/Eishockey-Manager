@@ -3,7 +3,7 @@
 
 const KEY = 'ehm_save_v1';
 let S = null;
-const ui = { screen: 'home', sel: null, match: null, timer: null, speed: 3, paused: false, pauseMsg: null, statsTab: 'sk', newTeam: null, cycles: 4, tickerN: 0, coachKey: '', matchOver: false };
+const ui = { screen: 'home', sel: null, match: null, timer: null, speed: 3, paused: false, pauseMsg: null, statsTab: 'sk', squadTab: 'kader', faFilter: 'all', neg: null, newTeam: null, cycles: 4, tickerN: 0, coachKey: '', matchOver: false };
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -150,6 +150,7 @@ const NAV = [
   ['table', 'Tabelle', '<path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v16"/>'],
   ['schedule', 'Spielplan', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
   ['stats', 'Statistik', '<path d="M5 20V10M12 20V4M19 20v-7"/>'],
+  ['finance', 'Finanzen', '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 10.5h6M7 13.5h6"/>'],
 ];
 const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 
@@ -161,7 +162,7 @@ function render() {
   if (ui.screen === 'match') { app.innerHTML = matchScreen(); updateMatch(true); return; }
   if (ui.screen === 'result') { app.innerHTML = resultScreen(); return; }
   const t = me();
-  const body = { home: homeScreen, squad: squadScreen, lineup: lineupScreen, table: tableScreen, schedule: scheduleScreen, stats: statsScreen }[ui.screen]();
+  const body = { home: homeScreen, finance: financeScreen, squad: squadScreen, lineup: lineupScreen, table: tableScreen, schedule: scheduleScreen, stats: statsScreen }[ui.screen]();
   app.innerHTML = `
   <div class="shell">
     <aside class="side">
@@ -272,7 +273,7 @@ function homeScreen() {
   }
   const scorers = t.players.filter(p => p.pos !== 'G').sort((a, b) => (b.st.g + b.st.a) - (a.st.g + a.st.a) || b.st.g - a.st.g).slice(0, 5);
   return `<div class="grid2">
-    <div>${next}${last}
+    <div>${next}${newsCard()}${last}
       <div class="card"><h3>Topscorer im Team</h3>
         <table class="tbl"><thead><tr><th class="l">Spieler</th><th>Sp</th><th>T</th><th>V</th><th>Pkt</th></tr></thead><tbody>
         ${scorers.map(p => `<tr data-act="player" data-id="${p.id}"><td class="l"><b>${esc(pname(p))}</b> <span class="muted small">${p.pos}</span></td><td>${p.st.gp}</td><td>${p.st.g}</td><td>${p.st.a}</td><td><b>${p.st.g + p.st.a}</b></td></tr>`).join('')}
@@ -296,14 +297,22 @@ function tableScreen() {
 /* ---------- Kader ---------- */
 function squadScreen() {
   const t = me();
+  const tabs = `<div class="seg tabs wide">${[['kader', 'Kader'], ['vertraege', 'Verträge'], ['fa', 'Vereinslose']].map(([k, l]) => `<button class="${ui.squadTab === k ? 'on' : ''}" data-act="sqtab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (ui.squadTab === 'vertraege') return contractsScreen(tabs);
+  if (ui.squadTab === 'fa') return faScreen(tabs);
   const inLine = new Set(lineupIds(t));
   const groups = [['Sturm', ['C', 'LW', 'RW']], ['Verteidigung', ['D']], ['Tor', ['G']]];
-  const payroll = t.players.reduce((s, p) => s + p.salary, 0);
-  return `<div class="card"><div class="row-between"><h2>Kader</h2><div class="muted small">${t.players.length} Spieler · Gehälter ${EUR.format(payroll)} / Etat ${EUR.format(t.budget)}</div></div>
+  return `<div class="card"><div class="row-between"><h2>Kader</h2><div class="muted small">${t.players.length} Spieler · Gehälter ${EUR.format(payroll(t))} / Budget ${EUR.format(t.budget)}</div></div>${tabs}
   ${groups.map(([title, pos]) => {
     const list = t.players.filter(p => pos.includes(p.pos)).sort((a, b) => b.ovr - a.ovr);
     return `<h3>${title}</h3><div class="plist">${list.map(p => playerRow(p, inLine.has(p.id))).join('')}</div>`;
   }).join('')}</div>`;
+}
+function contractBadge(p) {
+  if (p.ext) return `<span class="badge ok">verlängert bis ${S.season + 1 + p.ext.years}</span>`;
+  if (p.neg && p.neg.s === S.season && p.neg.blocked) return '<span class="badge bad">Gespräche abgebrochen</span>';
+  if (p.contract <= 1) return '<span class="badge warn">läuft aus</span>';
+  return `<span class="badge">bis ${S.season + p.contract}</span>`;
 }
 function playerRow(p, inLine) {
   const keys = p.pos === 'G' ? ['ref', 'stg'] : ['sch', 'pas', 'sko', 'def', 'phy'];
@@ -313,27 +322,132 @@ function playerRow(p, inLine) {
     <span class="pn"><b>${esc(pname(p))}</b><small>${p.pos} · ${p.age} J. · <span class="nat">${p.nat}</span> · ${esc(p.role)}${inLine ? '' : ' · <em>nicht aufgestellt</em>'}</small></span>
     <span class="attrs">${keys.map(k => `<span><small>${ATTR_LABEL[k].slice(0, 3)}</small>${p.a[k]}</span>`).join('')}</span>
     <span class="pst"><small>${p.pos === 'G' ? 'Fangq.' : 'T+V'}</small>${st}</span>
-    <span class="sal"><small>${p.contract} J.</small>${EUR.format(p.salary)}</span>
+    <span class="sal"><small>${p.contract <= 1 && !p.ext ? '<em>läuft aus</em>' : p.contract + ' J.'}</small>${EUR.format(p.salary)}</span>
     ${ovrPill(p.ovr)}
   </button>`;
 }
+function budgetBar(used, budget, label) {
+  const pct = Math.min(100, used / budget * 100);
+  return `<div class="bbar"><div class="row-between"><span>${label}</span><b>${EUR.format(used)} <span class="muted">/ ${EUR.format(budget)}</span></b></div><div class="bbar-t"><i class="${used > budget ? 'over' : pct > 92 ? 'near' : ''}" style="width:${pct}%"></i></div></div>`;
+}
+function contractsScreen(tabs) {
+  const t = me();
+  const list = [...t.players].sort((a, b) => (a.ext ? 9 : a.contract) - (b.ext ? 9 : b.contract) || b.salary - a.salary);
+  const open = t.players.filter(p => p.contract <= 1 && !p.ext).length;
+  return `<div class="card"><h2>Verträge</h2>${tabs}
+    ${budgetBar(payroll(t), t.budget, `Gehälter Saison ${seasonLabel()}`)}
+    ${budgetBar(payrollNext(t), t.budget, 'Schon vergeben für nächste Saison')}
+    <p class="muted small">${open ? `${open} Verträge laufen am Saisonende aus. Wer nicht verlängert, verlässt den Verein.` : 'Alle wichtigen Verträge sind geregelt.'} Verhandeln kannst du mit Spielern im letzten Vertragsjahr. Das Budget für die nächste Saison legt der Vorstand am Saisonende neu fest.</p>
+    <div class="plist">${list.map(p => `<button class="prow crow" data-act="player" data-id="${p.id}">
+      <span class="pn"><b>${esc(pname(p))}</b><small>${p.pos} · ${p.age} J. · ${p.nat}</small></span>
+      ${contractBadge(p)}
+      <span class="sal"><small>Gehalt</small>${EUR.format(p.ext ? p.ext.salary : p.salary)}</span>
+      ${ovrPill(p.ovr)}</button>`).join('')}</div></div>`;
+}
+function faScreen(tabs) {
+  const t = me();
+  const flt = { all: () => true, F: p => !['D', 'G'].includes(p.pos), D: p => p.pos === 'D', G: p => p.pos === 'G' }[ui.faFilter];
+  const list = S.fa.filter(flt).sort((a, b) => b.ovr - a.ovr);
+  return `<div class="card"><h2>Vereinslose Spieler</h2>${tabs}
+    ${budgetBar(payroll(t), t.budget, 'Gehälter / Budget')}
+    <p class="muted small">Diese Spieler haben keinen Vertrag und können sofort verpflichtet werden. Ihr Gehalt zählt ab jetzt anteilig. Kader: ${t.players.length}/${ROSTER_MAX}.</p>
+    <div class="seg tabs">${[['all', 'Alle'], ['F', 'Sturm'], ['D', 'Vert.'], ['G', 'Tor']].map(([k, l]) => `<button class="${ui.faFilter === k ? 'on' : ''}" data-act="faflt" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="plist">${list.map(p => `<button class="prow crow" data-act="player" data-id="${p.id}">
+      <span class="pn"><b>${esc(pname(p))}</b><small>${p.pos} · ${p.age} J. · ${p.nat} · ${esc(p.role)}</small></span>
+      <span class="badge">${p.age <= 22 && p.pot - p.ovr >= 5 ? 'Talent' : p.age >= 32 ? 'Routinier' : ''}</span>
+      <span class="sal"><small>Forderung</small>ca. ${EUR.format(Math.round(demandFor(p, true) / 10000) * 10000)}</span>
+      ${ovrPill(p.ovr)}</button>`).join('') || '<p class="muted">Keine Spieler gefunden.</p>'}</div></div>`;
+}
+
+function findPlayer(id) {
+  for (const t of S.teams) { const x = t.players.find(q => q.id === id); if (x) return { p: x, team: t }; }
+  const f = S.fa.find(q => q.id === id);
+  return f ? { p: f, team: null } : {};
+}
+
+function newsCard() {
+  const t = me();
+  const open = t.players.filter(p => p.contract <= 1 && !p.ext && !(p.neg && p.neg.s === S.season && p.neg.blocked)).length;
+  const news = (S.news || []).slice(0, 4);
+  if (!news.length && !open) return '';
+  return `<div class="card"><div class="row-between"><h3>Neuigkeiten</h3><span class="muted small">Kontostand <b class="${t.fin.cash < 0 ? 'neg' : ''}">${EUR.format(t.fin.cash)}</b></span></div>
+    ${open && !S.po ? `<button class="notice" data-act="gocontracts">📝 ${open} ${open === 1 ? 'Vertrag läuft' : 'Verträge laufen'} am Saisonende aus – jetzt verhandeln</button>` : ''}
+    ${t.fin.cash < 0 ? '<div class="notice bad">⚠ Das Vereinskonto ist im Minus. Der Vorstand erwartet, dass du Kosten senkst oder die Einnahmen steigerst.</div>' : ''}
+    <ul class="news">${news.map(n => `<li>${esc(n.text)}</li>`).join('')}</ul></div>`;
+}
+
+/* ---------- Finanzen ---------- */
+function financeScreen() {
+  const t = me(), f = t.fin;
+  const inc = sumObj(f.cur.inc), exp = sumObj(f.cur.exp);
+  const g = userGame();
+  let progOpp = null;
+  if (g && g.h === S.userTeam) progOpp = S.teams[g.a];
+  const ranks = {}; computeTable().forEach(r => ranks[r.t.id] = r.pos);
+  const opp = progOpp || S.teams.find(x => x.id !== t.id);
+  const prog = attendanceFor(S, t, opp, isPO(), ranks[t.id]);
+  const maxRow = Math.max(1, ...Object.values(f.cur.inc), ...Object.values(f.cur.exp));
+  const row = (lbl, v, lv, cls) => `<div class="frow"><span>${lbl}</span><div class="fbar"><i class="${cls}" style="width:${v / maxRow * 100}%"></i></div><b>${EUR.format(v)}</b>${f.last ? `<small class="muted">${EUR.format(lv || 0)}</small>` : ''}</div>`;
+  const games = [...f.games].reverse().slice(0, 30);
+  return `<div class="grid2">
+  <div>
+    <div class="card"><h2>Finanzen ${seasonLabel()}</h2>
+      <div class="kpis">
+        <div><span>Kontostand</span><b class="${f.cash < 0 ? 'neg' : ''}">${EUR.format(f.cash)}</b></div>
+        <div><span>Bilanz der Saison</span><b class="${inc - exp < 0 ? 'neg' : 'pos'}">${inc - exp >= 0 ? '+' : ''}${EUR.format(inc - exp)}</b></div>
+      </div>
+      ${budgetBar(payroll(t), t.budget, 'Gehälter / Budget')}
+      <p class="muted small">Sponsoren zahlen ${EUR.format(f.sponsor)} pro Saison, Liga und TV ${EUR.format(f.tv)}. Beides wird gleichmäßig über die Hauptrunde ausgezahlt, genau wie die Gehälter.</p>
+    </div>
+    <div class="card"><h3>Eintrittspreis &amp; Zuschauer</h3>
+      <div class="ticket">
+        <button class="btn" data-act="ticket" data-v="-5">−5</button><button class="btn" data-act="ticket" data-v="-1">−1</button>
+        <div><b>${EUR.format(f.ticket)}</b><small>Ø Ticketpreis</small></div>
+        <button class="btn" data-act="ticket" data-v="1">+1</button><button class="btn" data-act="ticket" data-v="5">+5</button>
+      </div>
+      <div class="kpis">
+        <div><span>Prognose ${progOpp ? 'gegen ' + esc(progOpp.nick) : 'nächstes Heimspiel'}</span><b>${prog.toLocaleString('de-DE')} <small class="muted">/ ${f.cap.toLocaleString('de-DE')}</small></b></div>
+        <div><span>Einnahmen pro Spiel (ca.)</span><b>${EUR.format(Math.round(prog * (f.ticket * (isPO() ? 1.25 : 1) + 5) * gameFactor(S)))}</b></div>
+      </div>
+      <div class="bar"><span>Fan-Stimmung</span><div><i class="${f.fans > 0.85 ? 'o-elite' : f.fans > 0.72 ? 'o-good' : 'o-low'}" style="width:${f.fans * 100}%"></i></div><b>${Math.round(f.fans * 100)}</b></div>
+      <p class="muted small">Ein höherer Preis bringt mehr pro Ticket, aber weniger Zuschauer. Siege, ein guter Tabellenplatz und starke Gegner füllen die Halle. In den Playoffs sind die Tickets automatisch 25 % teurer.</p>
+    </div>
+  </div>
+  <div>
+    <div class="card"><h3>Einnahmen ${f.last ? '<span class="muted small">· rechts: Vorsaison</span>' : ''}</h3>
+      ${Object.keys(INC_LABEL).map(k => row(INC_LABEL[k], f.cur.inc[k], f.last && f.last.inc[k], 'inc')).join('')}
+      <div class="frow total"><span>Summe</span><div></div><b>${EUR.format(inc)}</b>${f.last ? `<small class="muted">${EUR.format(sumObj(f.last.inc))}</small>` : ''}</div>
+      <h3>Ausgaben</h3>
+      ${Object.keys(EXP_LABEL).map(k => row(EXP_LABEL[k], f.cur.exp[k], f.last && f.last.exp[k], 'exp')).join('')}
+      <div class="frow total"><span>Summe</span><div></div><b>${EUR.format(exp)}</b>${f.last ? `<small class="muted">${EUR.format(sumObj(f.last.exp))}</small>` : ''}</div>
+    </div>
+    <div class="card"><h3>Heimspiele</h3>
+      ${games.length ? `<table class="tbl"><thead><tr><th class="l">Gegner</th><th>Zuschauer</th><th class="hm">Auslastung</th><th class="hm">Preis</th><th>Einnahmen</th></tr></thead><tbody>
+      ${games.map(x => `<tr><td class="l">${esc(S.teams[x.opp].nick)}${x.po ? ' <span class="badge warn">PO</span>' : ''}</td><td>${x.att.toLocaleString('de-DE')}</td><td class="hm">${Math.round(x.att / x.cap * 100)} %</td><td class="hm">${EUR.format(x.price)}</td><td>${EUR.format(x.inc)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Heimspiele.</p>'}
+    </div>
+  </div></div>`;
+}
 
 function playerModal(id) {
-  let p, team;
-  for (const t of S.teams) { const x = t.players.find(q => q.id === id); if (x) { p = x; team = t; break; } }
+  const { p, team } = findPlayer(id);
   if (!p) return;
+  const own = team && team.id === S.userTeam;
   const keys = p.pos === 'G' ? ['ref', 'stg'] : ['sch', 'pas', 'sko', 'def', 'phy'];
   const potTxt = p.pot - p.ovr >= 10 ? 'sehr hoch' : p.pot - p.ovr >= 5 ? 'hoch' : p.pot - p.ovr >= 2 ? 'etwas' : 'ausgeschöpft';
   const stats = p.pos === 'G'
     ? `<div class="kv"><span>Spiele</span><b>${p.gst.gp}</b></div><div class="kv"><span>Siege</span><b>${p.gst.w}</b></div><div class="kv"><span>Fangquote</span><b>${p.gst.sa ? ((p.gst.sa - p.gst.ga) / p.gst.sa * 100).toFixed(1) + ' %' : '–'}</b></div><div class="kv"><span>Gegentore/Spiel</span><b>${p.gst.gp ? (p.gst.ga / p.gst.gp).toFixed(2) : '–'}</b></div><div class="kv"><span>Shutouts</span><b>${p.gst.so}</b></div>`
     : `<div class="kv"><span>Spiele</span><b>${p.st.gp}</b></div><div class="kv"><span>Tore</span><b>${p.st.g}</b></div><div class="kv"><span>Vorlagen</span><b>${p.st.a}</b></div><div class="kv"><span>Punkte</span><b>${p.st.g + p.st.a}</b></div><div class="kv"><span>+/-</span><b>${p.st.pm > 0 ? '+' : ''}${p.st.pm}</b></div><div class="kv"><span>Schüsse</span><b>${p.st.sog}</b></div><div class="kv"><span>Strafminuten</span><b>${p.st.pim}</b></div>`;
   $('#modal').innerHTML = `<div class="overlay" data-act="closemodal"><div class="sheet" data-stop>
-    <div class="sheet-head">${logo(team, 40)}<div><h2>#${p.num} ${esc(pname(p))}</h2><div class="muted">${POS_LABEL[p.pos]} · ${p.age} Jahre · ${p.nat} · schießt ${p.shoots === 'L' ? 'links' : 'rechts'}</div></div>${ovrPill(p.ovr)}</div>
-    <div class="muted small">${esc(team.name)} · Spielertyp: ${esc(p.role)} · Potenzial: ${potTxt}</div>
+    <div class="sheet-head">${team ? logo(team, 40) : '<span class="fa-ico">FA</span>'}<div><h2>${team ? '#' + p.num + ' ' : ''}${esc(pname(p))}</h2><div class="muted">${POS_LABEL[p.pos]} · ${p.age} Jahre · ${p.nat} · schießt ${p.shoots === 'L' ? 'links' : 'rechts'}</div></div>${ovrPill(p.ovr)}</div>
+    <div class="muted small">${team ? esc(team.name) : 'Vereinslos'} · Spielertyp: ${esc(p.role)} · Potenzial: ${potTxt}</div>
     <h3>Fähigkeiten</h3>
     ${keys.map(k => `<div class="bar"><span>${ATTR_LABEL[k]}</span><div><i class="${ovrClass(p.a[k])}" style="width:${p.a[k]}%"></i></div><b>${p.a[k]}</b></div>`).join('')}
     <h3>Saison ${seasonLabel()}</h3><div class="kvs">${stats}</div>
-    <h3>Vertrag</h3><div class="kvs"><div class="kv"><span>Gehalt / Saison</span><b>${EUR.format(p.salary)}</b></div><div class="kv"><span>Läuft bis</span><b>${S.season + p.contract}</b></div></div>
+    <h3>Vertrag</h3>${team ? `<div class="kvs"><div class="kv"><span>Gehalt / Saison</span><b>${EUR.format(p.salary)}</b></div><div class="kv"><span>Läuft bis</span><b>${S.season + p.contract}</b></div>${p.ext ? `<div class="kv"><span>Neuer Vertrag ab ${S.season + 1}</span><b>${EUR.format(p.ext.salary)} · ${p.ext.years} J.</b></div>` : ''}</div>` : `<div class="kvs"><div class="kv"><span>Forderung (ca.)</span><b>${EUR.format(Math.round(demandFor(p, true) / 10000) * 10000)}</b></div><div class="kv"><span>Wunsch-Laufzeit</span><b>${wishYears(p)} J.</b></div></div>`}
+    ${own ? (canExtend(S, p) ? '<button class="btn primary big" data-act="negopen" data-id="' + p.id + '">Vertrag verlängern</button>'
+      : p.ext ? '' : p.neg && p.neg.blocked && p.neg.s === S.season ? '<p class="muted small">Der Spieler verhandelt in dieser Saison nicht mehr mit dir.</p>' : '<p class="muted small">Verhandlungen sind erst im letzten Vertragsjahr möglich.</p>') : ''}
+    ${own ? `<button class="btn big danger" data-act="release" data-id="${p.id}">Entlassen (Abfindung ${EUR.format(severanceFor(S, p))})</button>` : ''}
+    ${!team ? `<button class="btn primary big" data-act="negopen" data-id="${p.id}" data-fa="1">Vertrag anbieten</button>` : ''}
     <button class="btn big" data-act="closemodal">Schließen</button>
   </div></div>`;
 }
@@ -452,6 +566,9 @@ function finishMatchday(m) {
     mm.runToEnd();
     x.r = matchResult(mm); applyMatchStats(mm, po);
   });
+  const ranks = {};
+  computeTable().forEach(r => ranks[r.t.id] = r.pos);
+  processFinanceDay(S, day, po, ranks);
   const ser = po && g ? seriesOf(S.userTeam) : null;
   if (po) poAfterDay(); else { S.day++; if (S.day >= S.schedule.length) poCreate(); }
   if (!g) { save(); return; }
@@ -635,6 +752,34 @@ function resultScreen() {
   </div>`;
 }
 
+/* ---------- Verhandlung ---------- */
+function negModal() {
+  const n = ui.neg, { p } = findPlayer(n.id);
+  if (!p) { $('#modal').innerHTML = ''; return; }
+  const t = me();
+  const dem = Math.round(demandFor(p, n.fa) / 10000) * 10000, wish = wishYears(p);
+  const room = n.fa ? t.budget - payroll(t) : t.budget - payrollNext(t);
+  $('#modal').innerHTML = `<div class="overlay" data-act="closemodal"><div class="sheet" data-stop>
+    <div class="sheet-head"><div><h2>${n.fa ? 'Vertragsangebot' : 'Vertragsverlängerung'}</h2><div class="muted">${esc(pname(p))} · ${POS_LABEL[p.pos]} · ${p.age} Jahre</div></div>${ovrPill(p.ovr)}</div>
+    <div class="kvs">
+      <div class="kv"><span>Forderung des Beraters</span><b>ca. ${EUR.format(dem)}</b></div>
+      <div class="kv"><span>Wunsch-Laufzeit</span><b>${wish} ${wish === 1 ? 'Jahr' : 'Jahre'}</b></div>
+      <div class="kv"><span>${n.fa ? 'Frei im Budget' : 'Frei im Budget nächste Saison'}</span><b class="${room < n.offer ? 'neg' : ''}">${EUR.format(room)}</b></div>
+      ${n.fa ? '' : `<div class="kv"><span>Bisheriges Gehalt</span><b>${EUR.format(p.salary)}</b></div>`}
+    </div>
+    <h3>Dein Angebot pro Saison</h3>
+    <div class="ticket">
+      <button class="btn" data-act="negoff" data-v="-25000">−25k</button><button class="btn" data-act="negoff" data-v="-5000">−5k</button>
+      <div><b>${EUR.format(n.offer)}</b><small>${Math.round(n.offer / dem * 100)} % der Forderung</small></div>
+      <button class="btn" data-act="negoff" data-v="5000">+5k</button><button class="btn" data-act="negoff" data-v="25000">+25k</button>
+    </div>
+    <h3>Laufzeit</h3>
+    <div class="seg">${[1, 2, 3, 4, 5].map(y => `<button class="${n.years === y ? 'on' : ''}" data-act="negyears" data-v="${y}">${y} J.</button>`).join('')}</div>
+    ${n.msg ? `<div class="notice ${n.ok ? 'good' : ''}">${esc(n.msg)}</div>` : ''}
+    ${n.done ? '<button class="btn primary big" data-act="closemodal">Fertig</button>' : `<button class="btn primary big" data-act="negsend">Angebot machen</button><button class="btn big" data-act="closemodal">Abbrechen</button>`}
+  </div></div>`;
+}
+
 /* ---------- Menü ---------- */
 function menuModal() {
   $('#modal').innerHTML = `<div class="overlay" data-act="closemodal"><div class="sheet" data-stop>
@@ -656,7 +801,7 @@ document.addEventListener('click', e => {
   const act = el.dataset.act, m = ui.match;
   switch (act) {
     case 'nav': ui.screen = el.dataset.k; ui.sel = null; render(); window.scrollTo(0, 0); break;
-    case 'continue': S = load(); ui.screen = 'home'; render(); break;
+    case 'continue': S = load(); ensureEconomy(S); ui.screen = 'home'; render(); break;
     case 'newgame': ui.screen = 'new'; ui.newTeam = null; draftLeague = null; render(); break;
     case 'toStart': ui.screen = S ? 'home' : 'start'; render(); break;
     case 'cycles': ui.mgr = $('#mgr').value; ui.cycles = +el.dataset.v; render(); break;
@@ -665,6 +810,7 @@ document.addEventListener('click', e => {
     case 'startgame': {
       const name = ($('#mgr').value || '').trim() || 'Trainer';
       S = newGameState(name, ui.newTeam, ui.cycles, draftLeague);
+      ensureEconomy(S);
       draftLeague = null; save(); ui.screen = 'home'; render();
       toast(`Willkommen bei den ${S.teams[S.userTeam].nick}!`);
       break;
@@ -673,6 +819,34 @@ document.addEventListener('click', e => {
     case 'quick': quickSim(); break;
     case 'showlast': ui.screen = 'result'; render(); break;
     case 'tohome': ui.screen = 'home'; ui.match = null; render(); window.scrollTo(0, 0); break;
+    case 'sqtab': ui.squadTab = el.dataset.v; render(); break;
+    case 'faflt': ui.faFilter = el.dataset.v; render(); break;
+    case 'gocontracts': ui.screen = 'squad'; ui.squadTab = 'vertraege'; render(); window.scrollTo(0, 0); break;
+    case 'ticket': me().fin.ticket = U.clamp(me().fin.ticket + +el.dataset.v, 8, 90); save(); render(); break;
+    case 'negopen': {
+      const { p } = findPlayer(el.dataset.id), fa = !!el.dataset.fa;
+      ui.neg = { id: p.id, fa, years: wishYears(p), offer: Math.round(demandFor(p, fa) * 0.9 / 5000) * 5000, msg: '', done: false };
+      negModal(); break;
+    }
+    case 'negoff': ui.neg.offer = Math.max(30000, ui.neg.offer + +el.dataset.v); negModal(); break;
+    case 'negyears': ui.neg.years = +el.dataset.v; negModal(); break;
+    case 'negsend': {
+      const { p } = findPlayer(ui.neg.id);
+      const r = makeOffer(S, p, ui.neg.offer, ui.neg.years, ui.neg.fa);
+      ui.neg.msg = r.msg; ui.neg.ok = r.ok; ui.neg.done = !!r.done || (p.neg && p.neg.blocked);
+      if (r.done && ui.neg.fa && !validLineup(me())) autoLineup(me());
+      save(); negModal(); if (ui.screen !== 'match') { const m = $('#modal').innerHTML; render(); $('#modal').innerHTML = m; }
+      break;
+    }
+    case 'release': {
+      const { p } = findPlayer(el.dataset.id), t = me();
+      const why = canRelease(t, p);
+      if (why) { toast(why); break; }
+      if (confirm(`${pname(p)} wirklich entlassen? Die Abfindung kostet ${EUR.format(severanceFor(S, p))}.`)) {
+        releasePlayer(S, p); save(); $('#modal').innerHTML = ''; render(); toast(`${p.last} wurde entlassen`);
+      }
+      break;
+    }
     case 'poday': finishMatchday(null); render(); break;
     case 'poall': { let n = 0; while (S.po && S.po.champ == null && n++ < 200) finishMatchday(null); render(); window.scrollTo(0, 0); break; }
     case 'sphase': ui.statsPO = el.dataset.v === '1'; render(); break;
@@ -724,7 +898,7 @@ document.addEventListener('change', e => {
       try {
         const d = JSON.parse(txt);
         if (!d.teams || !d.schedule) throw new Error();
-        S = d; save(); $('#modal').innerHTML = ''; ui.screen = 'home'; render(); toast('Spielstand geladen');
+        S = d; ensureEconomy(S); save(); $('#modal').innerHTML = ''; ui.screen = 'home'; render(); toast('Spielstand geladen');
       } catch (err) { toast('Datei ist kein gültiger Spielstand'); }
     });
   }
