@@ -32,7 +32,9 @@ function nextLine(times, w, cur) {
 }
 
 class Match {
-  constructor(home, away) {
+  constructor(home, away, opts = {}) {
+    this.playoff = !!opts.playoff;
+    this.otNum = 0;
     this.tick = 0;
     this.phase = 'reg';
     this.events = [];
@@ -70,7 +72,7 @@ class Match {
 
   eff(s, p) { return (s.fac[p.id] || 1) * s.form[p.id] * (0.8 + 0.2 * s.energy[p.id] / 100); }
   ef(s, p) { return 0.8 + 0.2 * s.energy[p.id] / 100; }
-  period() { return this.phase === 'reg' ? Math.min(3, Math.floor(this.tick / P_TICKS) + 1) : 4; }
+  period() { return this.phase === 'reg' && !this.otNum ? Math.min(3, Math.floor(this.tick / P_TICKS) + 1) : 4; }
   goalie(s) { return s.goalies[s.gi]; }
 
   _unit(s, o) {
@@ -117,7 +119,7 @@ class Match {
   ev(type, side, text, extra) {
     let t = null;
     if (this.phase !== 'so') {
-      t = type === 'period' ? this.tick * TICK : Math.min(this.tick * TICK + U.int(0, TICK - 1), (REG_TICKS + OT_TICKS) * TICK);
+      t = type === 'period' ? this.tick * TICK : this.tick * TICK + U.int(0, TICK - 1);
       t = Math.max(t, this.lastT || 0);
       this.lastT = t;
     }
@@ -129,6 +131,7 @@ class Match {
   clockText() {
     if (this.done) return 'Endstand' + (this.ot === 'OT' ? ' n.V.' : this.ot === 'SO' ? ' n.P.' : '');
     if (this.phase === 'so') return 'Penaltyschießen';
+    if (this.otNum) return `${this.otNum}. Verlängerung · ` + fmtT((P_TICKS - (this.tick % P_TICKS)) * TICK);
     if (this.phase === 'ot') return 'Verlängerung · ' + fmtT((REG_TICKS + OT_TICKS - this.tick) * TICK);
     return this.period() + '. Drittel · ' + fmtT((P_TICKS - (this.tick % P_TICKS)) * TICK);
   }
@@ -217,10 +220,15 @@ class Match {
     this.tick++;
     if (this.phase === 'reg' && this.tick % P_TICKS === 0) {
       const p = this.tick / P_TICKS;
-      this.ev('period', null, `Ende ${p}. Drittel – ${A.goals}:${B.goals}`);
+      this.ev('period', null, p <= 3 ? `Ende ${p}. Drittel – ${A.goals}:${B.goals}` : `Ende der ${p - 3}. Verlängerung – weiter ${A.goals}:${B.goals}`);
       this.s.forEach(x => x.dressed.forEach(pl => x.energy[pl.id] = Math.min(100, x.energy[pl.id] + 30)));
       if (p < 3) this.breakFlag = `Drittelpause nach dem ${p}. Drittel`;
-      else if (A.goals === B.goals) {
+      else if (A.goals === B.goals && this.playoff) {
+        this.otNum = p - 2;
+        this.s.forEach(x => { x.pulled = false; x.tactic = x.team.tactic || 'bal'; });
+        this.ev('period', null, `${this.otNum}. Verlängerung: 20 Minuten, 5 gegen 5, Sudden Death`);
+        this.breakFlag = this.otNum === 1 ? 'Unentschieden – Playoff-Verlängerung' : `Noch keine Entscheidung – ${this.otNum}. Verlängerung`;
+      } else if (A.goals === B.goals) {
         this.phase = 'ot';
         this.s.forEach(x => { x.pulled = false; x.tactic = x.team.tactic || 'bal'; });
         this.ev('period', null, 'Verlängerung: 5 Minuten, 3 gegen 3, Sudden Death');
@@ -233,8 +241,8 @@ class Match {
     }
   }
 
-  runToEnd() { let n = 0; while (!this.done && n++ < 1000) { this.step(); this.breakFlag = null; } }
-  runToBreak() { let n = 0; while (!this.done && !this.breakFlag && n++ < 1000) this.step(); }
+  runToEnd() { let n = 0; while (!this.done && n++ < 5000) { this.step(); this.breakFlag = null; } }
+  runToBreak() { let n = 0; while (!this.done && !this.breakFlag && n++ < 5000) this.step(); }
 
   _maybePenalty(i) {
     const s = this.s[i];
@@ -313,11 +321,11 @@ class Match {
         else o.pens.splice(o.pens.indexOf(m), 1);
       }
     }
-    const tag = pp ? 'PP' : sh ? 'SH' : en ? 'EN' : (this.phase === 'ot' ? 'OT' : '');
+    const tag = pp ? 'PP' : sh ? 'SH' : en ? 'EN' : (this.phase === 'ot' || this.otNum ? 'OT' : '');
     const as = assists.length ? ` (${assists.map(short).join(', ')})` : ' (ohne Vorlage)';
     const score = `${this.s[0].goals}:${this.s[1].goals}`;
     this.ev('goal', i, `TOR für ${s.team.nick}! ${score} – ${short(shooter)}${as}`, { tag, score, scorer: shooter.id, assists: assists.map(a => a.id) });
-    if (this.phase === 'ot') { this._finish('OT'); }
+    if (this.phase === 'ot' || this.otNum) { this._finish('OT'); }
   }
 
   _shootout() {
@@ -360,22 +368,25 @@ class Match {
 }
 
 /* Statistik nach Spielende auf die Spieler übertragen */
-function applyMatchStats(m) {
+function applyMatchStats(m, po) {
   const w = m.winner();
+  const SK = po ? 'pst' : 'st', GK = po ? 'pgst' : 'gst';
   m.s.forEach((s, i) => {
     s.dressed.forEach(p => {
       const g = s.ps[p.id];
-      p.st.gp++; p.st.g += g.g; p.st.a += g.a; p.st.pim += g.pim; p.st.pm += g.pm; p.st.sog += g.sog;
+      const st = p[SK] || (p[SK] = emptyStats());
+      st.gp++; st.g += g.g; st.a += g.a; st.pim += g.pim; st.pm += g.pm; st.sog += g.sog;
     });
     const endG = s.goalies[s.gi];
     for (const gid in s.gs) {
       const gk = s.goalies.find(x => x.id === gid);
       const x = s.gs[gid];
-      gk.gst.gp++; gk.gst.sa += x.sa; gk.gst.ga += x.ga;
-      if (gk === endG && i === w) gk.gst.w++;
+      const gst = gk[GK] || (gk[GK] = emptyGStats());
+      gst.gp++; gst.sa += x.sa; gst.ga += x.ga;
+      if (gk === endG && i === w) gst.w++;
     }
     const conceded = m.s[1 - i].goals - (m.ot === 'SO' && w !== i ? 1 : 0);
-    if (conceded === 0 && Object.keys(s.gs).length === 1) s.goalies[0].gst.so++;
+    if (conceded === 0 && Object.keys(s.gs).length === 1) s.goalies[0][GK].so++;
   });
 }
 

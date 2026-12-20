@@ -307,6 +307,7 @@ function startNewSeason(S) {
       if (p.contract <= 0) { p.contract = U.int(1, 3); p.salary = salaryFor(p); }
       p.st = emptyStats();
       if (p.pos === 'G') p.gst = emptyGStats();
+      delete p.pst; delete p.pgst;
     }
     if (t.id !== S.userTeam || !validLineup(t)) autoLineup(t);
   }
@@ -314,4 +315,5 @@ function startNewSeason(S) {
   S.day = 0;
   S.schedule = makeSchedule(S.teams.length, S.cycles);
   S.last = null;
+  S.po = null;
 }

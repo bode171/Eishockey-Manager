@@ -57,9 +57,89 @@ function formHTML(f) {
   return '<span class="form">' + f.slice(-5).map(x => `<i class="f-${x}">${x === 'W' ? 'S' : x === 'O' ? 'V' : 'N'}</i>`).join('') + '</span>';
 }
 
-function userGame(day = S.day) {
-  const d = S.schedule[day];
+const isPO = () => !!(S.po && !S.po.champ);
+function currentGames() {
+  if (S.po) return S.po.champ ? null : S.po.day;
+  return S.schedule[S.day] || null;
+}
+function userGame() {
+  const d = currentGames();
   return d && d.find(g => g.h === S.userTeam || g.a === S.userTeam);
+}
+
+/* ---------- Playoffs ---------- */
+// Format wie DEL: Platz 7-10 Pre-Playoffs (Best of 3), danach Viertel-, Halbfinale und Finale (Best of 7).
+// Nach jeder Runde wird neu gesetzt: der Bestplatzierte spielt gegen den Schlechtesten.
+const seedOf = id => S.po.seeds.indexOf(id);
+function poCreate() {
+  const seeds = computeTable().map(r => r.t.id);
+  S.po = { seeds, round: 0, rounds: [], day: null, n: 0, champ: null };
+  poAddRound('Pre-Playoffs', 2, [[6, 9], [7, 8]].map(([x, y]) => ({ a: seeds[x], b: seeds[y] })));
+  poNextDay();
+}
+function poAddRound(name, need, pairs) {
+  S.po.rounds.push({ name, need, series: pairs.map(p => ({ a: p.a, b: p.b, wa: 0, wb: 0, games: [] })) });
+  S.po.round = S.po.rounds.length - 1;
+}
+const seriesDone = (R, x) => x.wa >= R.need || x.wb >= R.need;
+const seriesWinner = (R, x) => x.wa >= R.need ? x.a : x.wb >= R.need ? x.b : null;
+function poNextDay() {
+  const R = S.po.rounds[S.po.round];
+  S.po.day = [];
+  R.series.forEach((x, i) => {
+    if (seriesDone(R, x)) return;
+    const n = x.wa + x.wb + 1, top = n % 2 === 1; // Spiele 1, 3, 5, 7 beim Besserplatzierten
+    S.po.day.push({ h: top ? x.a : x.b, a: top ? x.b : x.a, r: null, si: i, n });
+  });
+}
+function poAfterDay() {
+  const R = S.po.rounds[S.po.round];
+  S.po.day.forEach(g => {
+    const x = R.series[g.si], w = g.r.hg > g.r.ag ? g.h : g.a;
+    if (w === x.a) x.wa++; else x.wb++;
+    x.games.push({ h: g.h, a: g.a, r: g.r });
+  });
+  S.po.n++;
+  if (R.series.every(x => seriesDone(R, x))) {
+    const winners = R.series.map(x => seriesWinner(R, x));
+    if (R.name === 'Finale') { S.po.champ = winners[0]; S.po.day = null; return; }
+    const teams = (S.po.round === 0 ? [...S.po.seeds.slice(0, 6), ...winners] : winners).sort((x, y) => seedOf(x) - seedOf(y));
+    const pairs = [];
+    for (let i = 0; i < teams.length / 2; i++) pairs.push({ a: teams[i], b: teams[teams.length - 1 - i] });
+    poAddRound(teams.length === 8 ? 'Viertelfinale' : teams.length === 4 ? 'Halbfinale' : 'Finale', 4, pairs);
+  }
+  poNextDay();
+}
+function userStatus() {
+  if (!S.po) return '';
+  const id = S.userTeam;
+  if (seedOf(id) >= 10) return `${me().nick} hat die Playoffs verpasst (Platz ${seedOf(id) + 1}).`;
+  for (const R of S.po.rounds) for (const x of R.series) {
+    if (x.a !== id && x.b !== id) continue;
+    const w = seriesWinner(R, x);
+    if (w != null && w !== id) return `${me().nick} ist ${R.name === 'Pre-Playoffs' ? 'in den Pre-Playoffs' : 'im ' + R.name} ausgeschieden.`;
+  }
+  if (S.po.champ === id) return `${me().nick} ist Meister!`;
+  return `${me().nick} ist noch im Rennen.`;
+}
+function seriesOf(id) {
+  if (!S.po) return null;
+  const R = S.po.rounds[S.po.round];
+  const x = R.series.find(x => x.a === id || x.b === id);
+  return x ? { R, x } : null;
+}
+function seriesText(R, x) {
+  const A = S.teams[x.a], B = S.teams[x.b];
+  return `${A.short} ${x.wa}:${x.wb} ${B.short}`;
+}
+function bracketHTML() {
+  return S.po.rounds.map(R => `<div class="po-round"><h3>${R.name} <span class="muted small">· Best of ${R.need * 2 - 1}</span></h3>
+    ${R.series.map(x => {
+      const w = seriesWinner(R, x);
+      const row = (id, wins) => `<div class="po-t ${w === id ? 'win' : w != null ? 'out' : ''} ${id === S.userTeam ? 'me' : ''}"><span class="seed">${seedOf(id) + 1}</span>${logo(S.teams[id], 22)}<span class="tn">${esc(S.teams[id].name)}</span><b>${wins}</b></div>`;
+      const games = x.games.map(g => { const ga = g.h === x.a ? g.r.hg : g.r.ag, gb = g.h === x.a ? g.r.ag : g.r.hg; return `<span class="po-g ${ga > gb ? 'wa' : 'wb'}">${ga}:${gb}${g.r.ot ? '<small>n.V.</small>' : ''}</span>`; }).join('');
+      return `<div class="po-series">${row(x.a, x.wa)}${row(x.b, x.wb)}${games ? `<div class="po-games">${games}</div>` : ''}</div>`;
+    }).join('')}</div>`).join('');
 }
 
 /* ---------- Render ---------- */
@@ -137,11 +217,37 @@ function homeScreen() {
   const myRow = tab.find(r => r.t.id === t.id);
   const g = userGame();
   let next;
-  if (!g) {
-    next = `<div class="card hero"><h2>Hauptrunde beendet</h2>
-      <p>${esc(t.name)} beendet die Saison ${seasonLabel()} auf <b>Platz ${myRow.pos}</b> mit ${myRow.pts} Punkten.</p>
-      <p class="muted small">Playoffs, Transfers und Vertragsgespräche kommen in einer der nächsten Versionen.</p>
+  if (S.po && S.po.champ != null) {
+    const c = S.teams[S.po.champ], mine = S.po.champ === S.userTeam;
+    next = `<div class="card hero champ ${mine ? 'mine' : ''}"><div class="trophy">🏆</div>
+      <h2>${esc(c.name)} ${mine ? 'ist Meister – dein Team!' : 'ist Meister'} ${seasonLabel()}</h2>
+      <p>${esc(userStatus())} In der Hauptrunde: Platz ${myRow.pos} mit ${myRow.pts} Punkten.</p>
+      <p class="muted small">Transfers und Vertragsgespräche kommen in einer der nächsten Versionen.</p>
       <button class="btn primary big" data-act="newseason">Nächste Saison starten</button></div>`;
+  } else if (!g) {
+    const R = S.po.rounds[S.po.round];
+    next = `<div class="card hero"><div class="hero-top"><span class="chip">Playoffs · ${R.name}</span></div>
+      <h2>${esc(userStatus())}</h2>
+      <p class="muted">${R.series.map(x => seriesText(R, x)).join(' · ')}</p>
+      <div class="hero-actions">
+        <button class="btn primary big" data-act="poday">Nächsten Playoff-Spieltag simulieren</button>
+        <button class="btn big" data-act="poall">Playoffs bis zum Ende simulieren</button>
+      </div></div>`;
+  } else if (isPO()) {
+    const h = S.teams[g.h], a = S.teams[g.a];
+    const { R, x } = seriesOf(S.userTeam);
+    next = `<div class="card hero po">
+      <div class="hero-top"><span class="chip">Playoffs · ${R.name} · Spiel ${g.n}</span><span class="muted">${DATE.format(matchDate(S.season, S.schedule.length + 1 + S.po.n))} · ${esc(h.arena)}</span></div>
+      <div class="vs">
+        <div class="vs-team">${logo(h, 64)}<b>${esc(h.name)}</b><small>Platz ${seedOf(h.id) + 1} der Hauptrunde</small></div>
+        <div class="vs-mid">VS<small>Serie ${seriesText(R, x)}</small></div>
+        <div class="vs-team">${logo(a, 64)}<b>${esc(a.name)}</b><small>Platz ${seedOf(a.id) + 1} der Hauptrunde</small></div>
+      </div>
+      <p class="muted small center">Best of ${R.need * 2 - 1} – wer zuerst ${R.need} Siege hat, ist weiter. Verlängerung bis zum ersten Tor.</p>
+      <div class="hero-actions">
+        <button class="btn primary big" data-act="live">▶ Live coachen</button>
+        <button class="btn big" data-act="quick">Schnell simulieren</button>
+      </div></div>`;
   } else {
     const h = S.teams[g.h], a = S.teams[g.a];
     const rh = tab.find(r => r.t.id === h.id), ra = tab.find(r => r.t.id === a.id);
@@ -172,7 +278,7 @@ function homeScreen() {
         ${scorers.map(p => `<tr data-act="player" data-id="${p.id}"><td class="l"><b>${esc(pname(p))}</b> <span class="muted small">${p.pos}</span></td><td>${p.st.gp}</td><td>${p.st.g}</td><td>${p.st.a}</td><td><b>${p.st.g + p.st.a}</b></td></tr>`).join('')}
         </tbody></table></div>
     </div>
-    <div class="card"><h3>Tabelle</h3>${tableHTML(tab, true)}</div>
+    <div class="card">${S.po ? `<h3>Playoffs</h3>${bracketHTML()}<h3>Hauptrunde</h3>` : '<h3>Tabelle</h3>'}${tableHTML(tab, true)}</div>
   </div>`;
 }
 
@@ -183,7 +289,7 @@ function tableHTML(tab, compact) {
 }
 
 function tableScreen() {
-  return `<div class="card"><h2>Tabelle · Hauptrunde ${seasonLabel()}</h2>${tableHTML(computeTable(), false)}
+  return `${S.po ? `<div class="card"><h2>Playoffs ${seasonLabel()}</h2><div class="po-grid">${bracketHTML()}</div></div>` : ''}<div class="card"><h2>Tabelle · Hauptrunde ${seasonLabel()}</h2>${tableHTML(computeTable(), false)}
   <p class="muted small">Platz 1–6: direkt Playoffs · Platz 7–10: Pre-Playoffs · Sieg 3 Punkte, Sieg n.V./n.P. 2 Punkte, Niederlage n.V./n.P. 1 Punkt.</p></div>`;
 }
 
@@ -313,19 +419,23 @@ function statsScreen() {
   const all = [];
   S.teams.forEach(t => t.players.forEach(p => all.push({ p, t })));
   let body;
+  const SK = ui.statsPO && S.po ? 'pst' : 'st', GK = ui.statsPO && S.po ? 'pgst' : 'gst';
+  const E = { gp: 0, g: 0, a: 0, pim: 0, pm: 0, sog: 0, sa: 0, ga: 0, w: 0, so: 0 };
+  all.forEach(x => { x.st = x.p[SK] || E; x.gs = x.p[GK] || E; });
   if (ui.statsTab === 'sk') {
-    const list = all.filter(x => x.p.pos !== 'G' && x.p.st.gp > 0).sort((a, b) => (b.p.st.g + b.p.st.a) - (a.p.st.g + a.p.st.a) || b.p.st.g - a.p.st.g).slice(0, 30);
+    const list = all.filter(x => x.p.pos !== 'G' && x.st.gp > 0).sort((a, b) => (b.p.st.g + b.p.st.a) - (a.p.st.g + a.p.st.a) || b.p.st.g - a.p.st.g).slice(0, 30);
     body = `<table class="tbl"><thead><tr><th>#</th><th class="l">Spieler</th><th class="hm">Team</th><th>Sp</th><th>T</th><th>V</th><th>Pkt</th><th class="hm">+/-</th><th class="hm">SM</th></tr></thead><tbody>
-    ${list.map((x, i) => `<tr class="${x.t.id === S.userTeam ? 'me' : ''}" data-act="player" data-id="${x.p.id}"><td>${i + 1}</td><td class="l"><b>${esc(pname(x.p))}</b> <span class="muted small">${x.p.pos}</span></td><td class="hm">${x.t.short}</td><td>${x.p.st.gp}</td><td>${x.p.st.g}</td><td>${x.p.st.a}</td><td><b>${x.p.st.g + x.p.st.a}</b></td><td class="hm">${x.p.st.pm > 0 ? '+' : ''}${x.p.st.pm}</td><td class="hm">${x.p.st.pim}</td></tr>`).join('')}</tbody></table>`;
+    ${list.map((x, i) => `<tr class="${x.t.id === S.userTeam ? 'me' : ''}" data-act="player" data-id="${x.p.id}"><td>${i + 1}</td><td class="l"><b>${esc(pname(x.p))}</b> <span class="muted small">${x.p.pos}</span></td><td class="hm">${x.t.short}</td><td>${x.st.gp}</td><td>${x.st.g}</td><td>${x.st.a}</td><td><b>${x.st.g + x.st.a}</b></td><td class="hm">${x.st.pm > 0 ? '+' : ''}${x.st.pm}</td><td class="hm">${x.st.pim}</td></tr>`).join('')}</tbody></table>`;
   } else {
-    const list = all.filter(x => x.p.pos === 'G' && x.p.gst.gp > 0).sort((a, b) => {
+    const list = all.filter(x => x.p.pos === 'G' && x.gs.gp > 0).sort((a, b) => {
       const sv = g => g.sa ? (g.sa - g.ga) / g.sa : 0;
-      return (b.p.gst.gp >= 3) - (a.p.gst.gp >= 3) || sv(b.p.gst) - sv(a.p.gst);
+      return (b.gs.gp >= 3) - (a.gs.gp >= 3) || sv(b.gs) - sv(a.gs);
     }).slice(0, 20);
     body = `<table class="tbl"><thead><tr><th>#</th><th class="l">Torhüter</th><th class="hm">Team</th><th>Sp</th><th>S</th><th>Fangq.</th><th>GAA</th><th class="hm">SO</th></tr></thead><tbody>
-    ${list.map((x, i) => { const g = x.p.gst; return `<tr class="${x.t.id === S.userTeam ? 'me' : ''}" data-act="player" data-id="${x.p.id}"><td>${i + 1}</td><td class="l"><b>${esc(pname(x.p))}</b></td><td class="hm">${x.t.short}</td><td>${g.gp}</td><td>${g.w}</td><td>${g.sa ? ((g.sa - g.ga) / g.sa * 100).toFixed(1) : '–'}</td><td>${(g.ga / g.gp).toFixed(2)}</td><td class="hm">${g.so}</td></tr>`; }).join('')}</tbody></table>`;
+    ${list.map((x, i) => { const g = x.gs; return `<tr class="${x.t.id === S.userTeam ? 'me' : ''}" data-act="player" data-id="${x.p.id}"><td>${i + 1}</td><td class="l"><b>${esc(pname(x.p))}</b></td><td class="hm">${x.t.short}</td><td>${g.gp}</td><td>${g.w}</td><td>${g.sa ? ((g.sa - g.ga) / g.sa * 100).toFixed(1) : '–'}</td><td>${(g.ga / g.gp).toFixed(2)}</td><td class="hm">${g.so}</td></tr>`; }).join('')}</tbody></table>`;
   }
   return `<div class="card"><h2>Statistik</h2>
+    ${S.po ? `<div class="seg tabs"><button class="${!ui.statsPO ? 'on' : ''}" data-act="sphase" data-v="0">Hauptrunde</button><button class="${ui.statsPO ? 'on' : ''}" data-act="sphase" data-v="1">Playoffs</button></div>` : ''}
     <div class="seg tabs"><button class="${ui.statsTab === 'sk' ? 'on' : ''}" data-act="stab" data-v="sk">Scorer</button><button class="${ui.statsTab === 'g' ? 'on' : ''}" data-act="stab" data-v="g">Torhüter</button></div>
     ${body || ''}${S.day === 0 ? '<p class="muted">Noch keine Spiele gespielt.</p>' : ''}</div>`;
 }
@@ -334,28 +444,31 @@ function statsScreen() {
 function prepareTeams() { S.teams.forEach(t => { if (!validLineup(t)) autoLineup(t); }); }
 
 function finishMatchday(m) {
-  const day = S.schedule[S.day], g = userGame();
-  g.r = matchResult(m); applyMatchStats(m);
+  const day = currentGames(), po = isPO(), g = m ? userGame() : null;
+  if (g) { g.r = matchResult(m); applyMatchStats(m, po); }
   day.forEach(x => {
     if (x.r) return;
-    const mm = new Match(S.teams[x.h], S.teams[x.a]);
+    const mm = new Match(S.teams[x.h], S.teams[x.a], { playoff: po });
     mm.runToEnd();
-    x.r = matchResult(mm); applyMatchStats(mm);
+    x.r = matchResult(mm); applyMatchStats(mm, po);
   });
+  const ser = po && g ? seriesOf(S.userTeam) : null;
+  if (po) poAfterDay(); else { S.day++; if (S.day >= S.schedule.length) poCreate(); }
+  if (!g) { save(); return; }
+  const label = ser ? `${ser.R.name} · Spiel ${g.n} · Serie ${seriesText(ser.R, ser.x)}` : `Spieltag ${S.day}`;
   S.last = {
-    h: g.h, a: g.a, hg: m.s[0].goals, ag: m.s[1].goals, ot: m.ot, so: m.so || null, day: S.day,
+    label, h: g.h, a: g.a, hg: m.s[0].goals, ag: m.s[1].goals, ot: m.ot, so: m.so || null, day: S.day - 1,
     shotsP: m.s.map(s => s.shotsP), shots: m.s.map(s => s.shots), pp: m.s.map(s => `${s.ppG}/${s.ppO}`), pim: m.s.map(s => s.pim),
     events: m.events.filter(e => ['goal', 'pen', 'info', 'so'].includes(e.type)).map(e => ({ type: e.type, side: e.side, text: e.text, t: e.t, tag: e.tag })),
     stars: threeStars(m),
   };
-  S.day++;
   save();
 }
 
 function newMatch() {
   prepareTeams();
   const g = userGame();
-  const m = new Match(S.teams[g.h], S.teams[g.a]);
+  const m = new Match(S.teams[g.h], S.teams[g.a], { playoff: isPO() });
   m.user = g.h === S.userTeam ? 0 : 1;
   return m;
 }
@@ -503,7 +616,7 @@ function resultScreen() {
   const per = L.shotsP.map(x => x.slice(0, L.ot ? 4 : 3).join(' / '));
   return `<div class="page narrow">
     <div class="card hero result ${won ? 'win' : 'loss'}">
-      <div class="hero-top"><span class="chip">${won ? 'Sieg' : 'Niederlage'}</span><span class="muted">Spieltag ${L.day + 1}</span></div>
+      <div class="hero-top"><span class="chip">${won ? 'Sieg' : 'Niederlage'}</span><span class="muted">${esc(L.label || 'Spieltag ' + (L.day + 1))}</span></div>
       <div class="vs">
         <div class="vs-team">${logo(h, 64)}<b>${esc(h.name)}</b></div>
         <div class="vs-mid big">${L.hg}:${L.ag}${L.ot ? `<small>${L.ot === 'OT' ? 'n.V.' : 'n.P.'}</small>` : ''}</div>
@@ -560,6 +673,9 @@ document.addEventListener('click', e => {
     case 'quick': quickSim(); break;
     case 'showlast': ui.screen = 'result'; render(); break;
     case 'tohome': ui.screen = 'home'; ui.match = null; render(); window.scrollTo(0, 0); break;
+    case 'poday': finishMatchday(null); render(); break;
+    case 'poall': { let n = 0; while (S.po && S.po.champ == null && n++ < 200) finishMatchday(null); render(); window.scrollTo(0, 0); break; }
+    case 'sphase': ui.statsPO = el.dataset.v === '1'; render(); break;
     case 'newseason': startNewSeason(S); save(); render(); toast(`Saison ${seasonLabel()} beginnt!`); break;
     case 'player': playerModal(el.dataset.id); break;
     case 'closemodal': $('#modal').innerHTML = ''; break;
