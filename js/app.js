@@ -24,9 +24,34 @@ function toast(msg) {
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
+/* Vereinslogo: Form + Symbol + zwei Farben */
+const LOGO_SHAPES = {
+  shield: { label: 'Schild', d: 'M20 2 L37 8 V22 C37 32 29 39 20 42 C11 39 3 32 3 22 V8 Z', bar: true },
+  round: { label: 'Kreis', d: 'M20 3 A19 19 0 1 1 19.99 3 Z' },
+  hex: { label: 'Sechseck', d: 'M20 2 L37 12 V32 L20 42 L3 32 V12 Z' },
+  crest: { label: 'Wappen', d: 'M4 4 H36 V26 C36 34 28 40 20 42 C12 40 4 34 4 26 Z', bar: true },
+  diamond: { label: 'Raute', d: 'M20 1 L39 22 L20 43 L1 22 Z' },
+  square: { label: 'Kachel', d: 'M8 3 H32 A5 5 0 0 1 37 8 V36 A5 5 0 0 1 32 41 H8 A5 5 0 0 1 3 36 V8 A5 5 0 0 1 8 3 Z' },
+};
+const LOGO_SYMS = {
+  text: { label: 'Kürzel' },
+  star: { label: 'Stern', svg: c => `<path d="M20 11 L23.2 19.2 L32 19.6 L25.1 25 L27.5 33.6 L20 28.7 L12.5 33.6 L14.9 25 L8 19.6 L16.8 19.2 Z" fill="${c}"/>` },
+  crown: { label: 'Krone', svg: c => `<path d="M10 31 V17 L15 22 L20 13 L25 22 L30 17 V31 Z" fill="${c}"/><rect x="10" y="32.5" width="20" height="2.5" fill="${c}"/>` },
+  bolt: { label: 'Blitz', svg: c => `<path d="M23 9 L12 25 H19 L16.5 36 L28 19 H21 Z" fill="${c}"/>` },
+  sticks: { label: 'Schläger', svg: c => `<g stroke="${c}" stroke-width="3" stroke-linecap="round" fill="none"><path d="M12 11 L25 30 H30"/><path d="M28 11 L15 30 H10"/></g><ellipse cx="20" cy="35" rx="4.5" ry="1.8" fill="${c}"/>` },
+  mountain: { label: 'Berg', svg: c => `<path d="M7 32 L15.5 18 L20 25 L25.5 15 L33 32 Z" fill="${c}"/><path d="M23.2 19.2 L25.5 15 L27.8 19.2 L25.5 18 Z" fill="#fff" opacity=".7"/>` },
+  flame: { label: 'Flamme', svg: c => `<path d="M20 9 C26 16 29 21 28 27 C27 32 24 35 20 35 C15.5 35 12 32 12 27 C12 23 15 20 16.5 16 C17.5 20 19.5 21.5 21 20.5 C22.5 17.5 21.5 13 20 9 Z" fill="${c}"/>` },
+  puck: { label: 'Puck', svg: c => `<ellipse cx="20" cy="26" rx="10" ry="4.5" fill="${c}"/><path d="M10 22 V26 A10 4.5 0 0 0 30 26 V22" fill="${c}" opacity=".75"/><ellipse cx="20" cy="22" rx="10" ry="4.5" fill="${c}"/>` },
+  anchor: { label: 'Anker', svg: c => `<g stroke="${c}" stroke-width="2.8" stroke-linecap="round" fill="none"><circle cx="20" cy="13" r="2.8"/><path d="M20 16 V34 M14 20 H26 M10 27 C11 32 15 34 20 34 C25 34 29 32 30 27"/></g>` },
+};
+const LOGO_COLORS = ['#12305c', '#0b5394', '#4cc9f0', '#1b8a5a', '#84cc16', '#b91c1c', '#7a1f2b', '#ea580c', '#f2b632', '#5b2a86', '#111827', '#3a3f47', '#d9dde3', '#ffffff'];
+
 function logo(t, size = 40) {
   const [c1, c2] = t.colors;
-  return `<svg class="logo" width="${size}" height="${Math.round(size * 1.1)}" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 2 L37 8 V22 C37 32 29 39 20 42 C11 39 3 32 3 22 V8 Z" fill="${c1}" stroke="${c2}" stroke-width="2.5"/><path d="M8 12 H32" stroke="${c2}" stroke-width="1.5" opacity=".55"/><text x="20" y="28" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-weight="800" font-size="11.5" fill="${c2}">${t.short}</text></svg>`;
+  const L = t.logo || {}, sh = LOGO_SHAPES[L.shape] || LOGO_SHAPES.shield, sym = LOGO_SYMS[L.sym];
+  const fs = t.short.length >= 4 ? 9.5 : t.short.length <= 2 ? 13 : 11.5;
+  const inner = sym && sym.svg ? sym.svg(c2) : `<text x="20" y="${L.shape === 'diamond' || L.shape === 'round' || L.shape === 'hex' ? 26 : 28}" text-anchor="middle" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-weight="800" font-size="${fs}" fill="${c2}">${esc(t.short)}</text>`;
+  return `<svg class="logo" width="${size}" height="${Math.round(size * 1.1)}" viewBox="0 0 40 44" aria-hidden="true"><path d="${sh.d}" fill="${c1}" stroke="${c2}" stroke-width="2.5" stroke-linejoin="round"/>${sh.bar && !(sym && sym.svg) ? `<path d="M8 12 H32" stroke="${c2}" stroke-width="1.5" opacity=".55"/>` : ''}${inner}</svg>`;
 }
 
 function lum(hex) { const n = parseInt(hex.slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; }
@@ -196,6 +221,57 @@ function startScreen() {
 }
 
 let draftLeague = null;
+
+/* ---------- Eigener Verein: Name, Kürzel, Farben, Logo ---------- */
+function shortFrom(name) {
+  const w = name.replace(/[^A-Za-zÄÖÜäöüß0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+  const s = w.length >= 3 ? w.slice(0, 3).map(x => x[0]).join('') : w.length === 2 ? w[0][0] + w[1].slice(0, 2) : (w[0] || 'EHC').slice(0, 3);
+  return s.toUpperCase().replace('ß', 'SS').slice(0, 4);
+}
+function nickFrom(name) { const w = name.trim().split(/\s+/); return w.length > 1 ? w[w.length - 1] : name.trim(); }
+function customFromTeam(t) {
+  return { name: t.name, nick: t.nick, short: t.short, colors: [...t.colors], shape: 'shield', sym: 'text', autoNick: true, autoShort: true };
+}
+function clubEditor() {
+  const c = ui.custom, prev = { short: c.short || 'EHC', colors: c.colors, logo: { shape: c.shape, sym: c.sym } };
+  const mini = (shape, sym) => logo({ short: prev.short, colors: c.colors, logo: { shape, sym } }, 34);
+  const sw = (i) => LOGO_COLORS.map(col => `<button class="swatch ${c.colors[i] === col ? 'on' : ''}" style="--c:${col}" data-act="clubcol" data-i="${i}" data-v="${col}" aria-label="Farbe ${col}"></button>`).join('');
+  return `<div class="card club-ed">
+    <div class="club-head"><span id="clubPrev">${logo(prev, 72)}</span><div><h2>Dein Verein</h2><p class="muted small">Gib deinem Verein einen eigenen Namen und ein Logo. Stärke und Etat bleiben die des gewählten Vereins.</p></div></div>
+    <label class="field"><span>Name der Organisation</span><input id="clubName" data-in="name" maxlength="40" placeholder="z. B. EHC Musterstadt Eagles" value="${esc(c.name)}"></label>
+    <div class="two-sel">
+      <label class="field"><span>Kurzname (im Live-Ticker)</span><input id="clubNick" data-in="nick" maxlength="20" value="${esc(c.nick)}"></label>
+      <label class="field"><span>Kürzel (2–4 Zeichen)</span><input id="clubShort" data-in="short" maxlength="4" value="${esc(c.short)}"></label>
+    </div>
+    <div class="field"><span>Hauptfarbe</span><div class="swatches">${sw(0)}</div></div>
+    <div class="field"><span>Zweitfarbe</span><div class="swatches">${sw(1)}</div></div>
+    <div class="field"><span>Logo-Form</span><div class="logo-opts">${Object.entries(LOGO_SHAPES).map(([k, v]) => `<button class="logo-opt ${c.shape === k ? 'on' : ''}" data-act="clubshape" data-v="${k}">${mini(k, c.sym)}<small>${v.label}</small></button>`).join('')}</div></div>
+    <div class="field"><span>Symbol</span><div class="logo-opts">${Object.entries(LOGO_SYMS).map(([k, v]) => `<button class="logo-opt ${c.sym === k ? 'on' : ''}" data-act="clubsym" data-v="${k}">${mini(c.shape, k)}<small>${v.label}</small></button>`).join('')}</div></div>
+  </div>`;
+}
+function clubInput(el) {
+  const c = ui.custom, k = el.dataset.in, v = el.value;
+  if (k === 'name') {
+    c.name = v;
+    if (c.autoNick) { c.nick = nickFrom(v); const n = $('#clubNick'); if (n) n.value = c.nick; }
+    if (c.autoShort) { c.short = shortFrom(v); const n = $('#clubShort'); if (n) n.value = c.short; }
+  } else if (k === 'nick') { c.nick = v; c.autoNick = false; }
+  else if (k === 'short') { c.short = v.toUpperCase().replace(/[^A-Z0-9ÄÖÜ]/g, ''); c.autoShort = false; }
+  const p = $('#clubPrev'); if (p) p.innerHTML = logo({ short: c.short || 'EHC', colors: c.colors, logo: { shape: c.shape, sym: c.sym } }, 72);
+}
+function applyCustom(t, others) {
+  const c = ui.custom;
+  const name = c.name.trim(), nick = (c.nick || '').trim() || nickFrom(name), short = (c.short || '').trim() || shortFrom(name);
+  if (name.length < 3) return 'Bitte gib einen Vereinsnamen ein (mindestens 3 Zeichen).';
+  if (short.length < 2) return 'Das Kürzel braucht mindestens 2 Zeichen.';
+  const o = others.filter(x => x !== t);
+  if (o.some(x => x.short === short)) return `Das Kürzel ${short} hat schon ein anderer Verein.`;
+  if (o.some(x => x.name.toLowerCase() === name.toLowerCase())) return 'Diesen Namen hat schon ein anderer Verein.';
+  t.name = name; t.nick = nick; t.short = short;
+  t.city = name.endsWith(nick) && name.length > nick.length ? name.slice(0, -nick.length).trim() : '';
+  t.colors = [...c.colors]; t.logo = { shape: c.shape, sym: c.sym };
+  return null;
+}
 function newScreen() {
   if (!draftLeague) draftLeague = genLeague();
   const teams = draftLeague.map(t => ({ t, r: teamRating(t) })).sort((a, b) => b.r - a.r);
@@ -212,6 +288,7 @@ function newScreen() {
       ${teams.map(({ t, r }) => `<button class="team-card ${ui.newTeam === t.id ? 'on' : ''}" data-act="pickteam" data-id="${t.id}">
         ${logo(t, 44)}<div><b>${esc(t.name)}</b><small>${esc(t.arena)}</small><div>${stars(r)} <span class="muted small">Etat ${EUR.format(t.budget)}</span></div></div></button>`).join('')}
     </div>
+    ${ui.newTeam != null ? clubEditor() : ''}
     <div class="sticky-actions"><button class="btn" data-act="toStart">Zurück</button><button class="btn" data-act="reroll">Neue Liga würfeln</button><button class="btn primary" data-act="startgame" ${ui.newTeam == null ? 'disabled' : ''}>Saison starten</button></div>
   </div>`;
 }
@@ -962,10 +1039,15 @@ document.addEventListener('click', e => {
     case 'newgame': ui.screen = 'new'; ui.newTeam = null; draftLeague = null; render(); break;
     case 'toStart': ui.screen = S ? 'home' : 'start'; render(); break;
     case 'cycles': ui.mgr = $('#mgr').value; ui.cycles = +el.dataset.v; render(); break;
-    case 'pickteam': ui.mgr = $('#mgr').value; ui.newTeam = +el.dataset.id; render(); break;
+    case 'pickteam': ui.mgr = $('#mgr').value; ui.newTeam = +el.dataset.id; ui.custom = customFromTeam(draftLeague[ui.newTeam]); render(); setTimeout(() => $('.club-ed') && $('.club-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); break;
+    case 'clubcol': ui.mgr = $('#mgr').value; ui.custom.colors[+el.dataset.i] = el.dataset.v; render(); break;
+    case 'clubshape': ui.mgr = $('#mgr').value; ui.custom.shape = el.dataset.v; render(); break;
+    case 'clubsym': ui.mgr = $('#mgr').value; ui.custom.sym = el.dataset.v; render(); break;
     case 'reroll': ui.mgr = $('#mgr').value; draftLeague = null; ui.newTeam = null; render(); break;
     case 'startgame': {
       const name = ($('#mgr').value || '').trim() || 'Trainer';
+      const why = applyCustom(draftLeague[ui.newTeam], draftLeague);
+      if (why) { toast(why); $('#clubName') && $('#clubName').focus(); break; }
       S = newGameState(name, ui.newTeam, ui.cycles, draftLeague);
       ensureEconomy(S);
       draftLeague = null; save(); ui.screen = 'home'; render();
@@ -1069,6 +1151,7 @@ document.addEventListener('click', e => {
   }
 });
 
+document.addEventListener('input', e => { if (e.target.dataset && e.target.dataset.in && ui.custom) clubInput(e.target); });
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.act === 'mai' && ui.match) { ui.match.s[ui.match.user].ai = el.checked; updateMatch(); }

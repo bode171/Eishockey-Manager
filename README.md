@@ -26,6 +26,7 @@ Das schwarze Fenster offen lassen, solange du spielst.
 - Nachwuchs (U20): eigene Talente mit geschätztem Potenzial, ab 17 in den Profikader holen, jedes Jahr ein neuer Jahrgang, Nachwuchsleistungszentrum ausbauen
 - Verletzungen: im Spiel (Meldung im Live-Ticker) und bei hartem Training, Ausfall von einem bis rund 24 Spielen; verletzte Spieler werden automatisch durch passende Ersatzleute ersetzt; über den Sommer heilt alles aus
 - Import-Limit: höchstens 9 Importspieler (ohne deutschen Pass) pro Spiel; Importspieler sind mit farbigem Länderkürzel markiert
+- Eigener Verein: beim Start eigener Name der Organisation, Kurzname, Kürzel, zwei Vereinsfarben und ein Logo aus 6 Formen und 9 Symbolen
 
 ## Dateien
 - `js/data.js` – Vereine, Spieler-Generator, Aufstellung, Spielplan

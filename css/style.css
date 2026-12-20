@@ -271,6 +271,16 @@ div.notice { cursor: default; }
 .slot.hurt, .chip-p.hurt { opacity: .55; border-color: #7f1d1d; }
 .tk-inj { background: #2b1418; }
 
+/* Eigener Verein */
+.club-ed { margin-top: 14px; }
+.club-head { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; } .club-head h2 { margin: 0 0 4px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.swatch { width: 36px; height: 36px; border-radius: 50%; background: var(--c); border: 2px solid #ffffff33; cursor: pointer; }
+.swatch.on { outline: 3px solid var(--accent); outline-offset: 2px; }
+.logo-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.logo-opt { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 8px 4px; cursor: pointer; color: var(--text); }
+.logo-opt small { font-size: 11.5px; color: var(--muted); } .logo-opt.on { border-color: var(--accent); background: #13253d; }
+
 /* Tablet */
 @media (max-width: 1000px) {
   .grid2 { grid-template-columns: 1fr; }
