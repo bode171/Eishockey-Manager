@@ -22,11 +22,14 @@ Das schwarze Fenster offen lassen, solange du spielst.
 - Saisonwechsel: Spieler ohne neuen Vertrag gehen, Nachwuchs rückt bei Bedarf auf, Neuigkeiten auf der Übersicht
 - Transfermarkt: vereinslose Spieler und Spieler anderer Clubs (Ablöse mit dem Club verhandeln, danach Vertrag mit dem Spieler), Transferliste und Angebote anderer Clubs für deine Spieler, Transferfrist nach drei Vierteln der Hauptrunde
 - Scouting: Stärke fremder Spieler nur als Schätzung (je mehr du weißt, desto genauer), Scouts beobachten Spieler, Scouting-Reisen nach Nordamerika, Skandinavien, Tschechien/Slowakei oder in DEL2/Nachwuchs finden neue Spieler
+- Training: Schwerpunkt (Offensive, Defensive, Skating, Torhüter …) und Intensität; Frische beeinflusst die Leistung am Spieltag; bis zu 3 Förderspieler; Trainingszentrum ausbauen. Junge Spieler entwickeln sich im Lauf der Saison, ältere bauen ab
+- Nachwuchs (U20): eigene Talente mit geschätztem Potenzial, ab 17 in den Profikader holen, jedes Jahr ein neuer Jahrgang, Nachwuchsleistungszentrum ausbauen
 
 ## Dateien
 - `js/data.js` – Vereine, Spieler-Generator, Aufstellung, Spielplan
 - `js/sim.js` – Spiel-Engine (1 Schritt = 20 Sekunden Spielzeit)
 - `js/finance.js` – Finanzen, Verträge, Vereinslose, Saisonwechsel
 - `js/transfer.js` – Transfers und Scouting
+- `js/training.js` – Training, Entwicklung und Nachwuchs
 - `js/app.js` – Oberfläche
 - `css/style.css` – Aussehen

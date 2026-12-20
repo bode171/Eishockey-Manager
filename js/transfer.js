@@ -24,7 +24,7 @@ const teamOf = (S, p) => S.teams.find(t => t.players.includes(p)) || null;
 
 /* ---------- Wissen über Spieler ---------- */
 function knowledge(S, p) {
-  if (S.teams[S.userTeam].players.includes(p)) return 100;
+  if (S.teams[S.userTeam].players.includes(p) || (S.youth && S.youth.includes(p))) return 100;
   if (S.kn[p.id] != null) return S.kn[p.id];
   return S.fa.includes(p) ? 10 : 20;
 }

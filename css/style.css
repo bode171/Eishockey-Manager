@@ -255,6 +255,16 @@ div.notice { cursor: default; }
 .region { text-align: left; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; min-height: 96px; }
 .region:hover { border-color: var(--accent); } .region small { color: var(--muted); font-size: 12.5px; } .region span { margin-top: auto; font-weight: 700; color: var(--accent); font-size: 13px; }
 
+/* Training & Nachwuchs */
+.seg.wrap { flex-wrap: wrap; } .seg.wrap button { flex: 1 1 30%; }
+.field small { display: block; margin-top: 6px; font-size: 12.5px; }
+.facility { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--bg2); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.facility b { display: block; } .facility small { display: block; color: var(--muted); font-size: 12.5px; } .facility .btn { flex-direction: column; }
+.trow { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; background: var(--bg2); border-radius: 10px; padding: 4px 10px 4px 4px; min-height: 46px; }
+.trow.y { grid-template-columns: 1fr auto auto auto; padding: 6px 6px 6px 12px; }
+.starbtn { background: none; border: 0; font-size: 22px; color: #475569; cursor: pointer; min-height: 44px; } .starbtn.on { color: var(--warn); }
+.dev { font-variant-numeric: tabular-nums; font-size: 14px; white-space: nowrap; }
+
 /* Tablet */
 @media (max-width: 1000px) {
   .grid2 { grid-template-columns: 1fr; }
@@ -305,6 +315,7 @@ div.notice { cursor: default; }
   .offer { grid-template-columns: 30px 1fr; } .offer-btns { grid-column: 1 / -1; } .offer-btns .btn { flex: 1; }
   .job { grid-template-columns: 1fr 70px auto; }
   .prow.crow .badge { display: none; }
+  .trow.y { grid-template-columns: 1fr auto; } .trow.y .badge { justify-self: start; }
   .frow { grid-template-columns: 1fr 70px 96px; } .frow small { display: none; }
   .ticket .btn { min-width: 0; padding: 8px 6px; }
   .kpis b { font-size: 17px; }

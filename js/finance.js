@@ -3,11 +3,11 @@
 
 const ROSTER_MAX = 32;
 const INC_LABEL = { tickets: 'Ticketverkauf', catering: 'Gastronomie & Fanartikel', sponsor: 'Sponsoren', tv: 'TV & Liga', transfers: 'Transfererlöse' };
-const EXP_LABEL = { salaries: 'Spielergehälter', ops: 'Spielbetrieb & Halle', travel: 'Reisekosten', severance: 'Abfindungen', transfers: 'Ablösesummen', scouting: 'Scouting' };
+const EXP_LABEL = { salaries: 'Spielergehälter', ops: 'Spielbetrieb & Halle', travel: 'Reisekosten', severance: 'Abfindungen', transfers: 'Ablösesummen', scouting: 'Scouting', training: 'Training & Nachwuchs' };
 const round5k = v => Math.round(v / 5000) * 5000;
 
 function emptyBook() {
-  return { inc: { tickets: 0, catering: 0, sponsor: 0, tv: 0, transfers: 0 }, exp: { salaries: 0, ops: 0, travel: 0, severance: 0, transfers: 0, scouting: 0 } };
+  return { inc: { tickets: 0, catering: 0, sponsor: 0, tv: 0, transfers: 0 }, exp: { salaries: 0, ops: 0, travel: 0, severance: 0, transfers: 0, scouting: 0, training: 0 } };
 }
 const sumObj = o => Object.values(o).reduce((a, b) => a + b, 0);
 
@@ -35,6 +35,7 @@ function ensureEconomy(S) {
   const e = emptyBook();
   for (const t of S.teams) { t.fin.cur.inc = { ...e.inc, ...t.fin.cur.inc }; t.fin.cur.exp = { ...e.exp, ...t.fin.cur.exp }; }
   ensureTransfers(S);
+  ensureTraining(S);
 }
 
 function payroll(t) { return t.players.reduce((s, p) => s + p.salary, 0); }
@@ -273,6 +274,10 @@ function fillRosters(S, news) {
             S.fa.splice(S.fa.indexOf(p), 1);
             p.contract = U.int(1, 3); p.salary = salaryFor(p);
           }
+        }
+        if (!p && user) {
+          const y = S.youth.filter(x => groupOf(x) === g && x.age >= 17).sort((a, b) => b.ovr - a.ovr)[0];
+          if (y) { promoteYouth(S, y, true); youth.push(y); have++; continue; }
         }
         if (!p) {
           const pos = g === 'F' ? U.pick(['C', 'LW', 'RW']) : g;

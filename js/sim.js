@@ -41,11 +41,12 @@ class Match {
     this.done = false;
     this.breakFlag = null;
     this.ot = null;
-    this.s = [this._side(home, 0), this._side(away, 1)];
+    const fm = opts.form || [1, 1];
+    this.s = [this._side(home, 0, fm[0]), this._side(away, 1, fm[1])];
     this.cur = [this._unit(this.s[0], this.s[1]), this._unit(this.s[1], this.s[0])];
   }
 
-  _side(team, idx) {
+  _side(team, idx, fm = 1) {
     const map = {};
     team.players.forEach(p => map[p.id] = p);
     const L = team.lineup;
@@ -56,7 +57,7 @@ class Match {
     D.forEach(l => l.forEach(p => fac[p.id] = slotFactor(p, 'D')));
     const dressed = [...F.flat(), ...D.flat()];
     const energy = {}, form = {}, ps = {};
-    dressed.forEach(p => { energy[p.id] = 100; form[p.id] = 1 + U.gauss() * 0.035; ps[p.id] = { g: 0, a: 0, pim: 0, pm: 0, sog: 0 }; });
+    dressed.forEach(p => { energy[p.id] = 100; form[p.id] = (1 + U.gauss() * 0.035) * fm; ps[p.id] = { g: 0, a: 0, pim: 0, pm: 0, sog: 0 }; });
     const goalies = L.G.map(id => map[id]);
     const gs = {};
     gs[goalies[0].id] = { sa: 0, ga: 0 };

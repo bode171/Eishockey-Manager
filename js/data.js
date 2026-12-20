@@ -299,10 +299,10 @@ function startNewSeason(S) {
   const develop = p => {
     p.age++;
     let delta;
-    if (p.age <= 23) delta = Math.min(U.int(1, 5), Math.max(0, p.pot - p.ovr));
-    else if (p.age <= 28) delta = U.int(-1, 2);
-    else if (p.age <= 31) delta = U.int(-2, 0);
-    else delta = U.int(-4, -1);
+    if (p.age <= 26) delta = 0;            // junge Spieler entwickeln sich im Training während der Saison
+    else if (p.age <= 28) delta = U.int(-1, 1);
+    else if (p.age <= 31) delta = U.int(-1, 0);
+    else delta = U.int(-3, 0);
     for (const k in p.a) p.a[k] = U.clamp(p.a[k] + delta, 25, 96);
     p.ovr = ovrOf(p);
     if (p.pot < p.ovr) p.pot = p.ovr;
@@ -312,9 +312,11 @@ function startNewSeason(S) {
   };
   S.teams.forEach(t => t.players.forEach(develop));
   S.fa.forEach(develop);
+  youthSeasonEnd(S, news);
   fillRosters(S, news);
   refreshFreeAgents(S);
   for (const t of S.teams) if (t.id !== S.userTeam || !validLineup(t)) autoLineup(t);
+  S.teams.forEach(t => t.players.forEach(p => p.ovr0 = p.ovr));
   S.season++;
   S.day = 0;
   S.schedule = makeSchedule(S.teams.length, S.cycles);

@@ -151,8 +151,8 @@ const NAV = [
   ['home', 'Übersicht', '<path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],
   ['squad', 'Kader', '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M15.5 14.2c3 .2 5.5 2.6 5.5 5.8"/>'],
   ['lineup', 'Aufstellung', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M12 4v16"/><circle cx="12" cy="12" r="2.5"/>'],
+  ['training', 'Training', '<path d="M3 12h2M19 12h2M7 8v8M17 8v8M5 10v4M19 10v4M7 12h10"/>'],
   ['table', 'Tabelle', '<path d="M4 6h16M4 12h16M4 18h16"/><path d="M8 4v16"/>'],
-  ['schedule', 'Spielplan', '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
   ['stats', 'Statistik', '<path d="M5 20V10M12 20V4M19 20v-7"/>'],
   ['finance', 'Finanzen', '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4.5 4.5 0 1 0 0 7M7 10.5h6M7 13.5h6"/>'],
 ];
@@ -166,7 +166,7 @@ function render() {
   if (ui.screen === 'match') { app.innerHTML = matchScreen(); updateMatch(true); return; }
   if (ui.screen === 'result') { app.innerHTML = resultScreen(); return; }
   const t = me();
-  const body = { home: homeScreen, finance: financeScreen, squad: squadScreen, lineup: lineupScreen, table: tableScreen, schedule: scheduleScreen, stats: statsScreen }[ui.screen]();
+  const body = { home: homeScreen, finance: financeScreen, squad: squadScreen, lineup: lineupScreen, table: tableScreen, schedule: scheduleScreen, training: trainingScreen, stats: statsScreen }[ui.screen]();
   app.innerHTML = `
   <div class="shell">
     <aside class="side">
@@ -179,7 +179,7 @@ function render() {
       <div class="content">${body}</div>
     </main>
   </div>`;
-  if (ui.screen === 'schedule') { const el = document.querySelector('.md.cur'); if (el) el.scrollIntoView({ block: 'center' }); }
+  if (ui.screen === 'schedule' || (ui.screen === 'table' && ui.tblTab === 'sched')) { const el = document.querySelector('.md.cur'); if (el) el.scrollIntoView({ block: 'center' }); }
 }
 
 /* ---------- Start & neues Spiel ---------- */
@@ -294,7 +294,9 @@ function tableHTML(tab, compact) {
 }
 
 function tableScreen() {
-  return `${S.po ? `<div class="card"><h2>Playoffs ${seasonLabel()}</h2><div class="po-grid">${bracketHTML()}</div></div>` : ''}<div class="card"><h2>Tabelle · Hauptrunde ${seasonLabel()}</h2>${tableHTML(computeTable(), false)}
+  const seg = `<div class="seg tabs wide">${[['tab', 'Tabelle'], ['sched', 'Spielplan']].map(([k, l]) => `<button class="${(ui.tblTab || 'tab') === k ? 'on' : ''}" data-act="tbltab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (ui.tblTab === 'sched') return seg + scheduleScreen();
+  return `${seg}${S.po ? `<div class="card"><h2>Playoffs ${seasonLabel()}</h2><div class="po-grid">${bracketHTML()}</div></div>` : ''}<div class="card"><h2>Tabelle · Hauptrunde ${seasonLabel()}</h2>${tableHTML(computeTable(), false)}
   <p class="muted small">Platz 1–6: direkt Playoffs · Platz 7–10: Pre-Playoffs · Sieg 3 Punkte, Sieg n.V./n.P. 2 Punkte, Niederlage n.V./n.P. 1 Punkt.</p></div>`;
 }
 
@@ -417,7 +419,9 @@ function findPlayer(id) {
   const f = S.fa.find(q => q.id === id);
   if (f) return { p: f, team: null, kind: 'fa' };
   const d = S.finds.find(q => q.id === id);
-  return d ? { p: d, team: null, kind: 'find' } : {};
+  if (d) return { p: d, team: null, kind: 'find' };
+  const y = (S.youth || []).find(q => q.id === id);
+  return y ? { p: y, team: null, kind: 'youth' } : {};
 }
 
 function newsCard() {
@@ -495,14 +499,22 @@ function playerModal(id) {
   const stats = p.pos === 'G'
     ? `<div class="kv"><span>Spiele</span><b>${gs.gp}</b></div><div class="kv"><span>Siege</span><b>${gs.w}</b></div><div class="kv"><span>Fangquote</span><b>${gs.sa ? ((gs.sa - gs.ga) / gs.sa * 100).toFixed(1) + ' %' : '–'}</b></div><div class="kv"><span>Gegentore/Spiel</span><b>${gs.gp ? (gs.ga / gs.gp).toFixed(2) : '–'}</b></div><div class="kv"><span>Shutouts</span><b>${gs.so}</b></div>`
     : `<div class="kv"><span>Spiele</span><b>${st.gp}</b></div><div class="kv"><span>Tore</span><b>${st.g}</b></div><div class="kv"><span>Vorlagen</span><b>${st.a}</b></div><div class="kv"><span>Punkte</span><b>${st.g + st.a}</b></div><div class="kv"><span>+/-</span><b>${st.pm > 0 ? '+' : ''}${st.pm}</b></div><div class="kv"><span>Schüsse</span><b>${st.sog}</b></div><div class="kv"><span>Strafminuten</span><b>${st.pim}</b></div>`;
-  const where = team ? esc(team.name) : kind === 'find' ? `Scouting-Fund · ${esc(p.origin)}` : 'Vereinslos';
+  const where = team ? esc(team.name) : kind === 'find' ? `Scouting-Fund · ${esc(p.origin)}` : kind === 'youth' ? 'Eigener Nachwuchs (U20)' : 'Vereinslos';
   const watchWhy = own ? 'own' : canWatch(S, p);
   const watching = S.scouting.jobs.some(j => j.pid === p.id);
   let contract;
   if (team) contract = `<div class="kvs"><div class="kv"><span>Gehalt / Saison</span><b>${EUR.format(p.salary)}</b></div><div class="kv"><span>Läuft bis</span><b>${S.season + p.contract}</b></div>${p.ext ? `<div class="kv"><span>Neuer Vertrag ab ${S.season + 1}</span><b>${EUR.format(p.ext.salary)} · ${p.ext.years} J.</b></div>` : ''}${!own ? `<div class="kv"><span>Marktwert (ca.)</span><b>${EUR.format(marketValue(p))}</b></div>` : ''}</div>`;
+  else if (kind === 'youth') { const [a, b] = potRange(p); contract = `<div class="kvs"><div class="kv"><span>Talent-Einschätzung</span><b>Potenzial ${a}–${b}</b></div><div class="kv"><span>Status</span><b>Nachwuchs, ohne Profivertrag</b></div></div>`; }
   else contract = `<div class="kvs"><div class="kv"><span>Forderung (ca.)</span><b>${EUR.format(Math.round(demandMode(S, p, kind) / 10000) * 10000)}</b></div><div class="kv"><span>Wunsch-Laufzeit</span><b>${wishYears(p)} J.</b></div>${kind === 'find' ? `<div class="kv"><span>Ablöse</span><b>${p.fee ? EUR.format(p.fee) : 'keine'}</b></div>` : ''}</div>`;
   let actions = '';
-  if (own) {
+  if (kind === 'youth') {
+    const why = canPromote(S, p);
+    actions += `<button class="btn primary big" data-act="promote" data-id="${p.id}" ${why ? 'disabled' : ''}>In den Profikader holen${why ? ' – ' + why : ''}</button>`;
+    actions += `<button class="btn big danger" data-act="relyouth" data-id="${p.id}">Aus dem Nachwuchs entlassen</button>`;
+  } else if (own) {
+    const star = S.train.stars.includes(p.id);
+    actions += `<div class="kvs"><div class="kv"><span>Entwicklung diese Saison</span><b>${p.ovr0 ?? p.ovr} → ${p.ovr} ${p.ovr - (p.ovr0 ?? p.ovr) > 0 ? '<span class="pos">▲' + (p.ovr - p.ovr0) + '</span>' : ''}</b></div></div>`;
+    actions += `<button class="btn big" data-act="star" data-id="${p.id}">${star ? '★ Kein Förderspieler mehr' : '☆ Als Förderspieler fördern'}</button>`;
     actions += canExtend(S, p) ? `<button class="btn primary big" data-act="negopen" data-id="${p.id}" data-mode="ext">Vertrag verlängern</button>`
       : p.ext ? '' : p.neg && p.neg.blocked && p.neg.s === S.season ? '<p class="muted small">Der Spieler verhandelt in dieser Saison nicht mehr mit dir.</p>' : '<p class="muted small">Verhandlungen sind erst im letzten Vertragsjahr möglich.</p>';
     actions += `<button class="btn big" data-act="listtoggle" data-id="${p.id}">${p.listed ? 'Von der Transferliste nehmen' : 'Auf die Transferliste setzen'}</button>`;
@@ -525,6 +537,47 @@ function playerModal(id) {
     ${actions}
     <button class="btn big" data-act="closemodal">Schließen</button>
   </div></div>`;
+}
+
+/* ---------- Training & Nachwuchs ---------- */
+function trainingScreen() {
+  fixOvr0(S);
+  const tr = S.train, t = me();
+  const tabs = `<div class="seg tabs wide">${[['tr', 'Training'], ['youth', `Nachwuchs (${S.youth.length})`]].map(([k, l]) => `<button class="${(ui.trTab || 'tr') === k ? 'on' : ''}" data-act="trtab" data-v="${k}">${l}</button>`).join('')}</div>`;
+  if (ui.trTab === 'youth') return youthScreen(tabs);
+  const fresh = tr.fresh;
+  const list = [...t.players].sort((a, b) => (b.ovr - b.ovr0) - (a.ovr - a.ovr0) || a.age - b.age);
+  const facCard = (kind, title, lvl, costs, txt) => `<div class="facility"><div><b>${title}</b><span class="stars">${'★'.repeat(lvl)}<i>${'★'.repeat(5 - lvl)}</i></span><small>${txt}</small></div>
+    ${lvl < 5 ? `<button class="btn" data-act="upgrade" data-v="${kind}">Ausbauen<small>${EUR.format(costs[lvl + 1])}</small></button>` : '<span class="badge ok">Höchste Stufe</span>'}</div>`;
+  return `<div class="grid2"><div>
+    <div class="card"><h2>Training</h2>${tabs}
+      <div class="field"><span>Trainingsschwerpunkt</span><div class="seg wrap">${Object.entries(FOCUS).map(([k, f]) => `<button class="${tr.focus === k ? 'on' : ''}" data-act="focus" data-v="${k}">${f.label}</button>`).join('')}</div><small class="muted">${FOCUS[tr.focus].desc}</small></div>
+      <div class="field"><span>Intensität</span><div class="seg">${Object.entries(INTENS).map(([k, f]) => `<button class="${tr.int === k ? 'on' : ''}" data-act="intens" data-v="${k}">${f.label}</button>`).join('')}</div><small class="muted">${INTENS[tr.int].desc}</small></div>
+      <div class="bar"><span>Frische</span><div><i class="${fresh > 70 ? 'o-good' : fresh > 45 ? 'o-elite' : 'o-low'}" style="width:${fresh}%"></i></div><b>${fresh}</b></div>
+      <p class="muted small">Frische Spieler spielen am Spieltag besser (bis etwa 3 %), müde schlechter. Die Frische nähert sich je nach Intensität von Spieltag zu Spieltag einem Zielwert an. Junge Spieler mit Potenzial entwickeln sich am stärksten, vor allem wenn sie spielen. Ab etwa 30 Jahren geht es eher bergab.</p>
+    </div>
+    <div class="card"><h3>Einrichtungen</h3>
+      ${facCard('fac', 'Trainingszentrum', tr.fac, FAC_COST, 'Schnellere Entwicklung aller Profis.')}
+      ${facCard('yth', 'Nachwuchsleistungszentrum', tr.ylvl, YTH_COST, 'Bessere Talente im Nachwuchs, schnellere Entwicklung.')}
+      <p class="muted small">Unterhalt: ${EUR.format(50000 * tr.fac + 40000 * tr.ylvl)} pro Saison · Kontostand ${EUR.format(t.fin.cash)}</p>
+    </div></div>
+    <div class="card"><h3>Entwicklung ${seasonLabel()} · Förderspieler ${tr.stars.length}/${MAX_STARS}</h3>
+      <p class="muted small">Förderspieler bekommen Extra-Einheiten und entwickeln sich 50 % schneller. Tippe auf den Stern.</p>
+      <div class="plist">${list.map(p => { const d = p.ovr - p.ovr0; const star = tr.stars.includes(p.id); return `<div class="trow">
+        <button class="starbtn ${star ? 'on' : ''}" data-act="star" data-id="${p.id}" aria-label="Förderspieler">${star ? '★' : '☆'}</button>
+        <button class="linkish" data-act="player" data-id="${p.id}"><b>${esc(pname(p))}</b><small class="muted"> ${p.pos} · ${p.age} J. · Potenzial ${potLabel(p)}</small></button>
+        <span class="dev">${p.ovr0} → <b>${p.ovr}</b> ${d > 0 ? `<span class="pos">▲${d}</span>` : d < 0 ? `<span class="neg">▼${-d}</span>` : ''}</span></div>`; }).join('')}</div>
+    </div></div>`;
+}
+function youthScreen(tabs) {
+  const list = [...S.youth].sort((a, b) => b.age - a.age || b.ovr - a.ovr);
+  return `<div class="card"><h2>Nachwuchs (U20)</h2>${tabs}
+    <p class="muted small">Dein Nachwuchs trainiert mit und wird jedes Jahr besser. Ab 17 Jahren kannst du Spieler in den Profikader holen (3-Jahres-Vertrag, kleines Gehalt). Mit 20 sind sie zu alt für den Nachwuchs und gehen, wenn du sie nicht hochziehst. Zu jeder neuen Saison kommt ein neuer Jahrgang. Wie gut, hängt vom Nachwuchsleistungszentrum ab (Stufe ${S.train.ylvl}).</p>
+    <div class="plist">${list.map(p => { const [a, b] = potRange(p); const why = canPromote(S, p); return `<div class="trow y">
+      <button class="linkish" data-act="player" data-id="${p.id}"><b>${esc(pname(p))}</b><small class="muted"> ${p.pos} · ${p.age} J.${p.age >= 19 ? ' · <span class="neg">letztes Jahr</span>' : ''}</small></button>
+      <span class="dev">Stärke <b>${p.ovr}</b> <small class="muted">(${p.ovr0} → ${p.ovr})</small></span>
+      <span class="badge ${b >= 80 ? 'ok' : ''}">Potenzial ${a}–${b}</span>
+      <button class="btn" data-act="promote" data-id="${p.id}" ${why ? 'disabled title="' + why + '"' : ''}>Hochziehen</button></div>`; }).join('') || '<p class="muted">Kein Spieler im Nachwuchs.</p>'}</div></div>`;
 }
 
 /* ---------- Aufstellung ---------- */
@@ -637,7 +690,7 @@ function finishMatchday(m) {
   if (g) { g.r = matchResult(m); applyMatchStats(m, po); }
   day.forEach(x => {
     if (x.r) return;
-    const mm = new Match(S.teams[x.h], S.teams[x.a], { playoff: po });
+    const mm = new Match(S.teams[x.h], S.teams[x.a], matchOpts(S, x.h, x.a, po));
     mm.runToEnd();
     x.r = matchResult(mm); applyMatchStats(mm, po);
   });
@@ -645,6 +698,7 @@ function finishMatchday(m) {
   computeTable().forEach(r => ranks[r.t.id] = r.pos);
   processFinanceDay(S, day, po, ranks);
   transferDay(S, day);
+  if (!po) trainingDay(S);
   const ser = po && g ? seriesOf(S.userTeam) : null;
   if (po) poAfterDay(); else { S.day++; if (S.day >= S.schedule.length) poCreate(); }
   if (!g) { save(); return; }
@@ -661,7 +715,7 @@ function finishMatchday(m) {
 function newMatch() {
   prepareTeams();
   const g = userGame();
-  const m = new Match(S.teams[g.h], S.teams[g.a], { playoff: isPO() });
+  const m = new Match(S.teams[g.h], S.teams[g.a], matchOpts(S, g.h, g.a, isPO()));
   m.user = g.h === S.userTeam ? 0 : 1;
   return m;
 }
@@ -909,6 +963,14 @@ document.addEventListener('click', e => {
     case 'quick': quickSim(); break;
     case 'showlast': ui.screen = 'result'; render(); break;
     case 'tohome': ui.screen = 'home'; ui.match = null; render(); window.scrollTo(0, 0); break;
+    case 'tbltab': ui.tblTab = el.dataset.v; render(); break;
+    case 'trtab': ui.trTab = el.dataset.v; render(); break;
+    case 'focus': S.train.focus = el.dataset.v; save(); render(); break;
+    case 'intens': S.train.int = el.dataset.v; save(); render(); break;
+    case 'star': { const why = toggleStar(S, el.dataset.id); if (why) toast(why); save(); if ($('#modal').innerHTML) playerModal(el.dataset.id); render(); break; }
+    case 'upgrade': { const why = upgrade(S, el.dataset.v); toast(why || 'Ausgebaut!'); save(); render(); break; }
+    case 'promote': { const { p } = findPlayer(el.dataset.id); const why = canPromote(S, p); if (why) { toast(why); break; } promoteYouth(S, p); save(); $('#modal').innerHTML = ''; render(); toast(`${p.last} ist jetzt Profi`); break; }
+    case 'relyouth': { const { p } = findPlayer(el.dataset.id); if (confirm(`${pname(p)} aus dem Nachwuchs entlassen?`)) { releaseYouth(S, p); save(); $('#modal').innerHTML = ''; render(); } break; }
     case 'sqtab': ui.squadTab = el.dataset.v; render(); break;
     case 'faflt': ui.faFilter = el.dataset.v; render(); break;
     case 'gocontracts': ui.screen = 'squad'; ui.squadTab = 'vertraege'; render(); window.scrollTo(0, 0); break;
